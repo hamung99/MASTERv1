@@ -747,8 +747,8 @@
           <button type="button" class="pb-btn" id="tgFillAll" title="Isi kolom CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong (yang kurang/TITIP diubah manual)">✔ Bayar Penuh Semua (Cash)</button>
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
           <div class="tg-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
-            <button type="button" class="pb-btn" id="tgPrint">🖨 Cetak</button>
-            <button type="button" class="pb-btn" id="tgExcel" title="Simpan Daftar Tagihan Harian ke Excel (1 sheet per salesman)">📥 Simpan Excel</button>
+            <button type="button" class="pb-btn" id="tgPrint" title="Cetak daftar tagihan dan otomatis mengunduh file Excel-nya">🖨 Cetak</button>
+            <button type="button" class="pb-btn" id="tgExcel" title="Hanya menyimpan Daftar Tagihan Harian ke file Excel (1 sheet per salesman), tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn danger" id="tgClear">Kosongkan</button>
             <button type="button" class="pb-btn" id="tgArsip" title="Lihat / cetak ulang daftar tagihan tanggal sebelumnya">📚 Arsip</button>
           </div>
@@ -758,7 +758,7 @@
         <div id="tgPrinted" class="um-noprint" style="display:none">
           <div class="pb-bar" style="gap:8px">
             <select id="tgpSel" style="padding:5px;min-width:260px"></select>
-            <button type="button" class="pb-btn" id="tgpPrint">🖨 Cetak Ulang</button>
+            <button type="button" class="pb-btn" id="tgpPrint" title="Cetak ulang dan otomatis mengunduh file Excel-nya">🖨 Cetak Ulang</button>
             <button type="button" class="pb-btn danger" id="tgpDel">Hapus</button>
             <span id="tgpInfo" style="color:#666;font-size:.85rem"></span>
           </div>
@@ -771,8 +771,8 @@
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
           <button type="button" class="pb-btn" id="umFill" title="Isi otomatis pembayaran penuh (Cash) + keterangan LUNAS untuk faktur yang pembayarannya masih kosong">✔ Isi Otomatis</button>
           <div class="um-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
-            <button type="button" class="pb-btn" id="umExcel" title="Simpan laporan ke file Excel">📥 Simpan Excel</button>
-            <button type="button" class="pb-btn" id="umPrint">🖨 Cetak</button>
+            <button type="button" class="pb-btn" id="umExcel" title="Hanya menyimpan laporan ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
+            <button type="button" class="pb-btn" id="umPrint" title="Cetak laporan dan otomatis mengunduh file Excel-nya">🖨 Cetak</button>
             <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
             <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
           </div>
@@ -2425,9 +2425,9 @@
     });
 
     /* ----- Simpan ke Excel (berformat, sama dengan tampilan) ----- */
-    document.getElementById('umExcel').addEventListener('click', async () => {
-      if (typeof ExcelJS === 'undefined') { alert('Library Excel belum termuat (perlu internet). Coba lagi setelah online.'); return; }
-      if (!umItems.length) { pbToast('Belum ada data di Uang Masuk'); return; }
+    async function umExportExcel(auto) {   /* auto=true: dipanggil dari tombol Cetak, gagal diam-diam supaya pencetakan tidak terhambat */
+      if (typeof ExcelJS === 'undefined') { if (auto) pbToast('Excel tidak ikut tersimpan (library belum termuat / offline)'); else alert('Library Excel belum termuat (perlu internet). Coba lagi setelah online.'); return; }
+      if (!umItems.length) { if (!auto) pbToast('Belum ada data di Uang Masuk'); return; }
       const { M, groups, drop } = umCompute();
       const d = umMeta.date ? new Date(umMeta.date + 'T00:00:00') : new Date();
       const wb = new ExcelJS.Workbook();
@@ -2545,8 +2545,16 @@
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         pbToast('📥 Tersimpan: ' + fn);
-      } catch (e) { console.error(e); alert('Gagal membuat file Excel: ' + e.message); }
-    });
+      } catch (e) { console.error(e); if (auto) pbToast('Excel gagal dibuat, tetap mencetak'); else alert('Gagal membuat file Excel: ' + e.message); }
+    }
+    document.getElementById('umExcel').addEventListener('click', () => umExportExcel(false));
+    /* Excel dari data arsip (tukar data sementara; seluruh isi lembar dibuat sebelum 'await' pertama) */
+    function umExportExcelRec(rec, auto) {
+      const sI = umItems, sM = umMeta; let p;
+      umItems = rec.items || []; umMeta = { date: rec.date };
+      try { p = umExportExcel(auto); } finally { umItems = sI; umMeta = sM; }
+      return p;
+    }
 
     document.getElementById('umClear').addEventListener('click', async () => {
       if (!umItems.length) return;
@@ -2554,7 +2562,8 @@
       await arsipSaveUm(); pbToast('🗂 Tersimpan ke Arsip');
       umItems = []; umAfterChange(); umRender(); await umSave(); renderTab('lengkap');
     });
-    document.getElementById('umPrint').addEventListener('click', () => {
+    document.getElementById('umPrint').addEventListener('click', async () => {
+      try { await umExportExcel(true); } catch (e) { console.error(e); }   /* Cetak = unduh Excel otomatis + cetak */
       const st = document.createElement('style');
       st.id = 'umPageStyle'; st.textContent = '@page { size: A4 landscape; margin: 8mm; }';
       document.head.appendChild(st);
@@ -2861,7 +2870,8 @@
       await arsipSaveTg(tgKind); pbToast('🗂 Tersimpan ke Arsip');
       tgItems = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') !== tgKind); tgPick.clear(); tgUpdatePickN(); tgAfterChange(); tgRender(); await tgSave(); renderTab('lengkap');
     });
-    document.getElementById('tgPrint').addEventListener('click', () => {
+    document.getElementById('tgPrint').addEventListener('click', async () => {
+      try { await tgExportExcel(true); } catch (e) { console.error(e); }   /* Cetak = unduh Excel otomatis + cetak */
       const st = document.createElement('style');
       st.id = 'umPageStyle'; st.textContent = '@page { size: A4 landscape; margin: 8mm; }';
       document.head.appendChild(st);
@@ -2874,9 +2884,9 @@
     });
 
     /* ----- Simpan Excel: 1 sheet per salesman, kolom A-J sama dengan CONTOHDTH.xlsx ----- */
-    document.getElementById('tgExcel').addEventListener('click', async () => {
-      if (typeof ExcelJS === 'undefined') { alert('Library Excel belum termuat (perlu internet). Coba lagi setelah online.'); return; }
-      if (!tgGroups().length) { pbToast('Belum ada data di Data Tagihan ' + tgKindName()); return; }
+    async function tgExportExcel(auto) {   /* auto=true: dipanggil dari tombol Cetak, gagal diam-diam supaya pencetakan tidak terhambat */
+      if (typeof ExcelJS === 'undefined') { if (auto) pbToast('Excel tidak ikut tersimpan (library belum termuat / offline)'); else alert('Library Excel belum termuat (perlu internet). Coba lagi setelah online.'); return; }
+      if (!tgGroups().length) { if (!auto) pbToast('Belum ada data di Data Tagihan ' + tgKindName()); return; }
       const d = tgMeta.date ? new Date(tgMeta.date + 'T00:00:00') : new Date();
       const wb = new ExcelJS.Workbook();
       const thin = { style: 'thin', color: { argb: 'FF000000' } };
@@ -2943,8 +2953,15 @@
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         pbToast('📥 Tersimpan: ' + fn);
-      } catch (e) { console.error(e); alert('Gagal membuat file Excel: ' + e.message); }
-    });
+      } catch (e) { console.error(e); if (auto) pbToast('Excel gagal dibuat, tetap mencetak'); else alert('Gagal membuat file Excel: ' + e.message); }
+    }
+    document.getElementById('tgExcel').addEventListener('click', () => tgExportExcel(false));
+    function tgExportExcelRec(rec, auto) {
+      const sI = tgItems, sK = tgKind, sM = tgMeta; let p;
+      tgItems = rec.items || []; tgKind = rec.kind === 'T' ? 'T' : 'D'; tgMeta = { date: rec.date };
+      try { p = tgExportExcel(auto); } finally { tgItems = sI; tgKind = sK; tgMeta = sM; }
+      return p;
+    }
 
 
     /* ===================== Penyimpanan Tagihan (lokal di perangkat) ===================== */
@@ -3275,8 +3292,9 @@
         sel.innerHTML = h + '</optgroup>';
       }
       sel.onchange = show; show();
-      document.getElementById('arPrint').onclick = () => {
+      document.getElementById('arPrint').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) return;
+        try { await (type === 'tg' ? tgExportExcelRec(it.rec, true) : umExportExcelRec(it.rec, true)); } catch (e) { console.error(e); }
         const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
         document.body.appendChild(f);
         const w = f.contentWindow; w.document.open();
@@ -3331,8 +3349,9 @@
       document.getElementById('tgpInfo').textContent = it.rec.items.length + ' faktur';
     }
     document.getElementById('tgpSel').addEventListener('change', tgpShow);
-    document.getElementById('tgpPrint').addEventListener('click', () => {
+    document.getElementById('tgpPrint').addEventListener('click', async () => {
       const it = tgpList.find(x => x.key === document.getElementById('tgpSel').value); if (!it) return;
+      try { await tgExportExcelRec(it.rec, true); } catch (e) { console.error(e); }
       const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
       document.body.appendChild(f);
       const w = f.contentWindow; w.document.open();
