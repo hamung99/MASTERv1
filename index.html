@@ -532,8 +532,9 @@
     }
     /* Portrait hemat kertas: beberapa tabel salesman dalam satu halaman, satu tabel tidak terpotong di tengah */
     @media print {
-      body.um-printing.tg-portrait #tgPaper { zoom:.66; }
-      body.um-printing.tg-portrait #tgPaper .tg-sheet { page-break-after:auto; break-after:auto; break-inside:avoid; page-break-inside:avoid; margin-bottom:22px; }
+      body.um-printing.tg-portrait #tgPaper { zoom:.6; }   /* total lebar kolom 1156px -> harus <= 733px / zoom */
+      body.um-printing.tg-portrait #tgPaper .tg-sheet { page-break-after:auto; break-after:auto; break-inside:avoid; page-break-inside:avoid; margin-bottom:0; padding-bottom:45px; }
+      body.um-printing.tg-portrait #tgPaper .tg-sheet + .tg-sheet { border-top:1px dashed #999; padding-top:45px; }   /* jarak + garis potong antar tabel */
     }
 
     /* === Tab -> Dropdown === */
