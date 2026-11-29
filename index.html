@@ -770,10 +770,12 @@
         <div class="pb-bar um-tools">
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
           <button type="button" class="pb-btn" id="umFill" title="Isi otomatis pembayaran penuh (Cash) + keterangan LUNAS untuk faktur yang pembayarannya masih kosong">✔ Isi Otomatis</button>
-          <button type="button" class="pb-btn" id="umExcel" title="Simpan laporan ke file Excel">📥 Simpan Excel</button>
-          <button type="button" class="pb-btn" id="umPrint">🖨 Cetak</button>
-          <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
-          <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
+          <div class="um-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
+            <button type="button" class="pb-btn" id="umExcel" title="Simpan laporan ke file Excel">📥 Simpan Excel</button>
+            <button type="button" class="pb-btn" id="umPrint">🖨 Cetak</button>
+            <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
+            <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
+          </div>
           <div class="pb-info" id="umInfo"></div>
         </div>
         <div class="um-scroll"><div class="um-paper" id="umPaper"></div></div>
