@@ -1941,16 +1941,18 @@
       if (!ids.length) return;
       if (on && !confirm('Batalkan ' + ids.length + ' faktur?\n\nFaktur dicoret dan tidak ikut dihitung di mana pun. Bisa dikembalikan lagi.')) return;
       let itemChanged = false;
+      const modalFk = new Set();   /* faktur batal-via-modal yang akan dikembalikan (dikumpulkan dulu, itemBatal dipindai sekali saja) */
       ids.forEach(k => {
         if (on) { const e = tabState.batal.data.find(x => x.fk === k); batalMap[k] = e ? { at: Date.now(), snap: snapOf(e) } : { at: Date.now() }; }
         else {
-          /* Faktur yang dibatalkan lewat modal item: ikut kembalikan semua item-nya, kalau tidak total tetap 0 */
-          if (batalMap[k] && batalMap[k].via === 'modal') {
-            Object.keys(itemBatal).forEach(ik => { if (itemBatal[ik] && itemBatal[ik].fk === k) { delete itemBatal[ik]; itemChanged = true; } });
-          }
+          if (batalMap[k] && batalMap[k].via === 'modal') modalFk.add(k);
           delete batalMap[k];
         }
       });
+      /* Faktur yang dibatalkan lewat modal item: ikut kembalikan semua item-nya, kalau tidak total tetap 0 */
+      if (modalFk.size) {
+        for (const ik of Object.keys(itemBatal)) { const it = itemBatal[ik]; if (it && modalFk.has(it.fk)) { delete itemBatal[ik]; itemChanged = true; } }
+      }
       batalSel.clear();
       let saved = true;
       try { await saveBatal(); if (itemChanged) await ibSave(); } catch (e) { console.error(e); saved = false; }
