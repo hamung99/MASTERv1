@@ -429,7 +429,7 @@
       var code = getCode(false), has = L.files.length > 0, dirty = L.sig !== lsGet(K_SIG);
       if (has && dirty) unsynced = true;
       if (!code) {
-        setState(has ? 'ok' : 'empty', has ? 'Data ada di perangkat. Sync server belum aktif — isi kode sync.' : 'Mengambil data dari server…');
+        setState(has ? 'ok' : 'empty', has ? 'Data ada di perangkat. Sync server belum aktif — isi kode sync.' : 'Kode sync belum diisi — perangkat baru belum terdaftar. Isi kode sync (🔑) atau buka Link Pemasangan.');
         if (!has) setTimeout(LB.open, 400);
         return;
       }
