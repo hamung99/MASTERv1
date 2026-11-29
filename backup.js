@@ -11,7 +11,6 @@
   var SB_URL = 'https://ipoeexoidflzpghzyxwq.supabase.co';
   var SB_KEY = 'sb_publishable__ZagXSp6UF-S28fxr3ZSzQ_06tojN8z';
   var TBL = 'laporan_sync', HDR = 'x-laporan-code';
-  var DEFAULT_CODE = 'jlEjatp5HujcLXl3RruNSqa6cfqE';   // kode otomatis: tidak perlu diketik di perangkat (harus sama dengan di setup-supabase.sql)
   var K_CODE = 'lb_code', K_REV = 'lb_rev', K_SIG = 'lb_sig', K_DEV = 'lb_dev', CH = 600000;
 
   var D_PJ = { db: 'pj-v1', st: 'pj-data' };
@@ -35,7 +34,7 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function devId() { var d = lsGet(K_DEV); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 8); lsSet(K_DEV, d); } return d; }
   function getCode(ask) {
-    var c = lsGet(K_CODE) || DEFAULT_CODE;
+    var c = lsGet(K_CODE);   // kode hanya disimpan di perangkat ini (tidak ada kode bawaan di file publik)
     if (!c && ask) { c = (prompt('Kode Sync (sama di semua perangkat):') || '').trim(); if (c) lsSet(K_CODE, c); }
     return c;
   }
