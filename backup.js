@@ -42,7 +42,31 @@
     LB.last = { kind: kind, msg: msg || '' };
     var el = document.getElementById('lbStatus'); if (el) el.textContent = msg || '';
     try { window.dispatchEvent(new CustomEvent('laporan-sync-state', { detail: LB.last })); } catch (e) {}
+    try { updateBadge(); } catch (e) {}
   }
+
+  /* ---------- indikator status sinkron (pojok kiri bawah) ---------- */
+  function updateBadge() {
+    var b = document.getElementById('lbBadge');
+    if (!b) {
+      if (!document.body) return;
+      b = document.createElement('div'); b.id = 'lbBadge';
+      b.style.cssText = 'position:fixed;left:10px;bottom:42px;z-index:9998;padding:.25rem .6rem;border-radius:999px;font:600 .75rem system-ui,sans-serif;border:1px solid;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15);max-width:calc(100vw - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      b.title = 'Klik untuk membuka Backup / Sync Data';
+      b.onclick = function () { LB.open(); };
+      document.body.appendChild(b);
+    }
+    var st = LB.last || {}, k = st.kind, txt, col;   // col: [latar, teks, garis]
+    if (!lsGet(K_CODE)) { txt = '🔑 Kode sync belum diisi'; col = ['#fff8e1', '#8d6e00', '#ffd54f']; }
+    else if (k === 'busy') { txt = '⏳ ' + (st.msg || 'Mengirim…'); col = ['#e3f2fd', '#0d47a1', '#90caf9']; }
+    else if (k === 'error') { txt = '⚠ Belum tersimpan ke server — klik'; col = ['#ffebee', '#b71c1c', '#ef9a9a']; }
+    else if (k === 'offline' || !navigator.onLine) { txt = '📴 Offline — tersimpan di perangkat'; col = ['#fff3e0', '#e65100', '#ffb74d']; }
+    else if (unsynced) { txt = '⏳ Menunggu dikirim…'; col = ['#e3f2fd', '#0d47a1', '#90caf9']; }
+    else { var m = /Tersinkron\s*(\d{1,2}[:.]\d{2})?/.exec(st.msg || ''); txt = '☁️ Tersinkron' + (m && m[1] ? ' ' + m[1] : ''); col = ['#e8f5e9', '#1b5e20', '#a5d6a7']; }
+    b.textContent = txt; b.style.background = col[0]; b.style.color = col[1]; b.style.borderColor = col[2];
+  }
+  window.addEventListener('online', function () { try { updateBadge(); } catch (e) {} });
+  window.addEventListener('offline', function () { try { updateBadge(); } catch (e) {} });
   function errMsg(e) {
     var m = String(e && e.message || e);
     if (/^(401|403)/.test(m)) return 'Ditolak server: kode sync salah (atau policy belum dipasang)';
@@ -409,12 +433,17 @@
     if (restoring || !getCode(false)) return;
     clearTimeout(pushT);
     pushT = setTimeout(function () {
-      localSig().then(function (L) { if (L.sig !== lsGet(K_SIG) && L.files.length) push(false); });
-    }, 6000);
+      if (busy || restoring) { schedulePush(); return; }   // sedang mengirim/memulihkan: coba lagi nanti
+      localSig().then(function (L) {
+        if (L.sig !== lsGet(K_SIG) && L.files.length) push(false);
+        else { unsynced = false; hideWarn(); updateBadge(); }   // tidak ada yang perlu dikirim
+      });
+    }, 2000);
   }
   try {
     new BroadcastChannel('laporan-data').onmessage = function () {
       unsynced = true;                                   // ada perubahan yang belum sampai ke server
+      updateBadge();
       clearTimeout(warnT);
       warnT = setTimeout(function () {                   // bila 20 detik belum tersinkron → munculkan peringatan
         if (unsynced && !restoring && !busy) showWarn('Data belum tersimpan ke server.');
