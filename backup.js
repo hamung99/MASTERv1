@@ -316,7 +316,7 @@
       el.download = 'backup-laporan-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
       document.body.appendChild(el); el.click(); el.remove();
       setTimeout(function () { URL.revokeObjectURL(el.href); }, 5000);
-      setState('ok', '💾 File backup diunduh');
+      setState('ok', '💾 Data disimpan ke file .json (cek folder Download)');
     }).catch(function (e) { setState('error', errMsg(e)); });
   }
   function importFile(file) {
@@ -389,8 +389,8 @@
       '<button type="button" id="lbLink" style="' + btn + '">🔗 Salin Link Pemasangan (untuk perangkat lain)</button>' +
       '<button type="button" id="lbPush" style="' + btn + '">⬆️ Kirim ke Server sekarang</button>' +
       '<button type="button" id="lbPull" style="' + btn + '">⬇️ Ambil dari Server (ganti data perangkat)</button>' +
-      '<button type="button" id="lbExp" style="' + btn + '">💾 Unduh File Backup</button>' +
-      '<button type="button" id="lbImp" style="' + btn + '">📥 Pulihkan dari File Backup</button>' +
+      '<button type="button" id="lbExp" style="' + btn + '">💾 Simpan Data ke File di device ini (.json)</button>' +
+      '<button type="button" id="lbImp" style="' + btn + '">📥 Buka Data dari File (.json)</button>' +
       '<input type="file" id="lbFile" accept=".json,application/json" style="display:none">' +
       '<button type="button" id="lbClose" style="' + btn + ';text-align:center;margin-top:.6rem">Tutup</button></div>';
     document.body.appendChild(ov);
