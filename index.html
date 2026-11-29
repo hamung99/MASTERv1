@@ -880,10 +880,6 @@
     }
     function onDateChange(changed) {
       dateFrom = dateFromEl.value; dateTo = dateFrom; dateToEl.value = dateFrom;   /* filter tanggal tunggal */
-      if (dateFrom && dateTo && dateFrom > dateTo) {      // otomatis tukar jika terbalik
-        if (changed === 'from') { dateTo = dateFrom; dateToEl.value = dateTo; }
-        else { dateFrom = dateTo; dateFromEl.value = dateFrom; }
-      }
       dateClearEl.style.display = (dateFrom || dateTo) ? 'inline-block' : 'none';
       if (dateFrom || dateTo) { monthFilter = ''; monthSel.value = ''; }   // rentang tanggal menggantikan filter bulan
       populateSales();
@@ -1419,7 +1415,11 @@
     function toNum(v) {
       if (v === null || v === undefined || v === '') return 0;
       if (typeof v === 'number') return v;
-      const n = parseFloat(String(v).replace(/,/g, ''));
+      let t = String(v).trim();
+      if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');   /* format Indonesia: 1.500,25 -> 1500.25 ; 1.500 -> 1500 */
+      else if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');                                     /* desimal koma: 1,5 -> 1.5 */
+      else t = t.replace(/,/g, '');                                                                 /* format Inggris: 1,500.25 -> 1500.25 */
+      const n = parseFloat(t);
       return isNaN(n) ? 0 : n;
     }
 
@@ -1770,8 +1770,10 @@
           nilai: pos.reduce((a, r) => a + Math.abs(Number(ibT(r)) || 0), 0), total: 0 } };
         batalChanged = true;
       } else if (!allCancelled && batalMap[fk] && batalMap[fk].via === 'modal') { delete batalMap[fk]; batalChanged = true; }
-      try { await ibSave(); if (batalChanged) await saveBatal(true); } catch (e) { console.error(e); pbToast('Gagal menyimpan pembatalan'); }
+      let saved = true;
+      try { await ibSave(); if (batalChanged) await saveBatal(true); } catch (e) { console.error(e); saved = false; }
       ibRefresh();
+      if (!saved) { pbToast('⚠ Gagal menyimpan pembatalan — perubahan akan hilang setelah reload'); return; }
       pbToast(cancel ? '🚫 ' + ids.length + ' item dibatalkan — total faktur dikurangi' : '↩ ' + ids.length + ' item dikembalikan');
     }
     function ibClose() { const m = document.getElementById('ibModal'); if (m) m.remove(); document.removeEventListener('keydown', ibEsc); }
@@ -1953,7 +1955,7 @@
         const cancelled = !!batalMap[r.fk];
         const jenis = r.orphan ? '<span class="bd bd-batal">DIBATALKAN (ARSIP)</span>' : r.kind === 'NOL' ? '<span class="bd bd-nol">FAKTUR NOL</span>' : '<span class="bd bd-parsial">BATAL SEBAGIAN</span>';
         const stat = r.kind === 'PARSIAL' ? 'Item dicoret otomatis' : (cancelled ? '<span class="bd bd-batal">SUDAH DIBATALKAN</span>' : 'Belum dibatalkan');
-        const chk = r.kind === 'NOL' ? '<input type="checkbox" data-fk="' + r.fk.replace(/"/g, '&quot;') + '"' + (batalSel.has(r.fk) ? ' checked' : '') + '>' : '';
+        const chk = r.kind === 'NOL' ? '<input type="checkbox" data-fk="' + pe(r.fk) + '"' + (batalSel.has(r.fk) ? ' checked' : '') + '>' : '';
         h += '<tr' + (cancelled ? ' class="row-batal"' : '') + '><td class="center">' + chk + '</td><td>' + jenis + '</td><td>' + stat + '</td>' +
           '<td class="center">' + pe(r.Tanggal) + '</td><td class="center">' + pe(r['No. Faktur']) + '</td><td class="col-customer">' + pe(r.Customer) + '</td>' +
           '<td class="center">' + pe(r.Sales) + '</td><td class="center">' + pe(r.Pembayaran) + '</td><td class="wrap">' + pe(r.detail) + '</td>' +
