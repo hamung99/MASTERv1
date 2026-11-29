@@ -24,6 +24,9 @@
   var D_ARSIP = { db: 'pjarsip-v1', st: 'arsip' };   // Arsip riwayat Tagihan & Uang Masuk (banyak kunci)
   var D_PARSE = { db: 'pj-parse-v1', st: 'c' };
 
+  var K_BK = 'lb_bk_last', K_MORN = 'lb_rm_morn', K_SNZ = 'lb_rm_snz', K_EXIT = 'lb_rm_exit';
+  var EVE_H = 16;            // pengingat sore mulai pukul ini (16 = 16:00)
+  var remindNeed = false, hasDataCache = null;
   var busy = false, restoring = false, pushT = null, unsynced = false, warnT = null;
   var LB = { last: { kind: 'busy', msg: 'Memeriksa data…' } };
   window.LaporanBackup = LB;
@@ -316,6 +319,7 @@
       el.download = 'backup-laporan-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
       document.body.appendChild(el); el.click(); el.remove();
       setTimeout(function () { URL.revokeObjectURL(el.href); }, 5000);
+      lsSet(K_BK, String(Date.now()));
       setState('ok', '💾 Data disimpan ke file .json (cek folder Download)');
     }).catch(function (e) { setState('error', errMsg(e)); });
   }
@@ -443,7 +447,7 @@
   try {
     new BroadcastChannel('laporan-data').onmessage = function () {
       unsynced = true;                                   // ada perubahan yang belum sampai ke server
-      updateBadge();
+      hasDataCache = null; updateBadge();
       clearTimeout(warnT);
       warnT = setTimeout(function () {                   // bila 20 detik belum tersinkron → munculkan peringatan
         if (unsynced && !restoring && !busy) showWarn('Data belum tersimpan ke server.');
@@ -451,6 +455,55 @@
       schedulePush();
     };
   } catch (e) {}
+
+  /* ---------- pengingat simpan file cadangan: pagi (buka pertama) & sore (menjelang pulang) ---------- */
+  function ymd(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hideRemind() { var b = document.getElementById('lbRemind'); if (b) b.style.display = 'none'; }
+  function showRemind(kind, msg, laterLabel) {
+    var b = document.getElementById('lbRemind');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'lbRemind';
+      b.innerHTML = '<span id="lbRemindMsg"></span><button type="button" id="lbRemindSave" style="border:0;border-radius:6px;padding:.35rem .7rem;font-weight:700;cursor:pointer;background:#fff;color:#222">💾 Simpan sekarang</button><button type="button" id="lbRemindLater" style="border:1px solid rgba(255,255,255,.7);border-radius:6px;padding:.3rem .6rem;font-weight:600;cursor:pointer;background:transparent;color:#fff"></button>';
+      document.body.appendChild(b);
+      document.getElementById('lbRemindSave').onclick = function () {
+        var bt = this; bt.disabled = true; bt.textContent = 'Menyimpan…';
+        var done = function () { bt.disabled = false; bt.textContent = '💾 Simpan sekarang'; hideRemind(); checkRemind(); };
+        Promise.resolve(exportFile()).then(done, done);
+      };
+    }
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:10001;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;max-width:calc(100vw - 20px);padding:.55rem .85rem;border-radius:10px;color:#fff;font:600 .85rem system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);background:' + (kind === 'sore' ? '#e65100' : '#0d47a1');
+    document.getElementById('lbRemindMsg').textContent = msg;
+    var lt = document.getElementById('lbRemindLater'); lt.textContent = laterLabel;
+    lt.onclick = function () { if (kind === 'sore') lsSet(K_SNZ, String(Date.now() + 30 * 60000)); hideRemind(); };
+  }
+  function hasData() {
+    if (hasDataCache !== null) return Promise.resolve(hasDataCache);
+    return readFiles().then(function (f) { hasDataCache = f.length > 0; return hasDataCache; }).catch(function () { return false; });
+  }
+  function checkRemind() {
+    var now = new Date(), today = ymd(now.getTime());
+    if (ymd(+lsGet(K_BK) || 0) === today) { remindNeed = false; hideRemind(); return; }   // hari ini sudah disimpan
+    var evening = now.getHours() >= EVE_H;
+    if (!evening && lsGet(K_MORN) === today) return;                                       // pengingat pagi sudah tampil hari ini
+    hasData().then(function (has) {
+      if (!has) { remindNeed = false; hideRemind(); return; }
+      if (evening) {
+        remindNeed = true;
+        if (Date.now() < (+lsGet(K_SNZ) || 0)) return;                                     // sedang ditunda
+        var b = document.getElementById('lbRemind');
+        if (b && b.style.display !== 'none') return;                                       // sudah tampil
+        showRemind('sore', '🌇 Sudah sore. Simpan cadangan data ke file sebelum komputer dimatikan.', 'Nanti (30 mnt)');
+      } else {
+        remindNeed = false;
+        lsSet(K_MORN, today);
+        var h = now.getHours();
+        showRemind('pagi', (h < 11 ? '🌅 Selamat pagi!' : '☀️ Selamat siang!') + ' Jangan lupa simpan cadangan data ke file hari ini.', 'Nanti');
+      }
+    });
+  }
+  setTimeout(checkRemind, 2500);
+  setInterval(checkRemind, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(checkRemind, 800); });
 
   function startup() {
     if (busy || restoring) return;
@@ -496,6 +549,8 @@
   window.addEventListener('offline', function () { if (unsynced) showWarn('Offline — data belum tersimpan ke server.'); });
   window.addEventListener('beforeunload', function (e) {                   // tutup/refresh saat belum tersimpan → browser minta konfirmasi
     if (unsynced && !restoring) { e.preventDefault(); e.returnValue = ''; return ''; }
+    /* sore & file cadangan hari ini belum disimpan: tanya sekali per hari saat tab/aplikasi ditutup */
+    if (remindNeed && lsGet(K_EXIT) !== ymd(Date.now())) { lsSet(K_EXIT, ymd(Date.now())); e.preventDefault(); e.returnValue = ''; return ''; }
   });
   setInterval(poll, 60000);
 
