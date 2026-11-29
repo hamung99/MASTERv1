@@ -530,6 +530,11 @@
       body.um-printing #tgPaper .tg-sheet { page-break-after:always; margin-bottom:0; }
       body.um-printing #tgPaper .tg-sheet:last-child { page-break-after:auto; }
     }
+    /* Portrait hemat kertas: beberapa tabel salesman dalam satu halaman, satu tabel tidak terpotong di tengah */
+    @media print {
+      body.um-printing.tg-portrait #tgPaper { zoom:.66; }
+      body.um-printing.tg-portrait #tgPaper .tg-sheet { page-break-after:auto; break-after:auto; break-inside:avoid; page-break-inside:avoid; margin-bottom:22px; }
+    }
 
     /* === Tab -> Dropdown === */
     .tabs .tab { display: none; }
@@ -755,6 +760,7 @@
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
           <div class="tg-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
             <button type="button" class="pb-btn" id="tgPrint" title="Cetak daftar tagihan dan otomatis mengunduh file Excel-nya">🖨 Cetak</button>
+            <select id="tgOrient" class="pb-btn" title="Pengaturan kertas saat cetak tagihan" style="padding:.3rem .4rem"><option value="L">Landscape (1 tabel / halaman)</option><option value="P">Portrait hemat (beberapa tabel / halaman)</option></select>
             <button type="button" class="pb-btn" id="tgExcel" title="Hanya menyimpan Daftar Tagihan Harian ke file Excel (1 sheet per salesman), tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn danger" id="tgClear">Kosongkan</button>
             <button type="button" class="pb-btn" id="tgArsip" title="Lihat / cetak ulang daftar tagihan tanggal sebelumnya">📚 Arsip</button>
@@ -2880,13 +2886,20 @@
       await arsipSaveTg(tgKind); pbToast('🗂 Tersimpan ke Arsip');
       tgItems = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') !== tgKind); tgPick.clear(); tgUpdatePickN(); tgAfterChange(); tgRender(); await tgSave(); renderTab('lengkap');
     });
+    (function () {   /* ingat pilihan orientasi cetak */
+      const o = document.getElementById('tgOrient');
+      try { const v = localStorage.getItem('tgOrient'); if (v === 'L' || v === 'P') o.value = v; } catch (e) {}
+      o.addEventListener('change', () => { try { localStorage.setItem('tgOrient', o.value); } catch (e) {} });
+    })();
     document.getElementById('tgPrint').addEventListener('click', async () => {
       try { await tgExportExcel(true); } catch (e) { console.error(e); }   /* Cetak = unduh Excel otomatis + cetak */
+      const portrait = document.getElementById('tgOrient').value === 'P';
       const st = document.createElement('style');
-      st.id = 'umPageStyle'; st.textContent = '@page { size: A4 landscape; margin: 8mm; }';
+      st.id = 'umPageStyle'; st.textContent = '@page { size: A4 ' + (portrait ? 'portrait' : 'landscape') + '; margin: 8mm; }';
       document.head.appendChild(st);
       document.body.classList.add('um-printing');
-      const done = () => { document.body.classList.remove('um-printing'); const x = document.getElementById('umPageStyle'); if (x) x.remove(); window.removeEventListener('afterprint', done); };
+      if (portrait) document.body.classList.add('tg-portrait');
+      const done = () => { document.body.classList.remove('um-printing', 'tg-portrait'); const x = document.getElementById('umPageStyle'); if (x) x.remove(); window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
       document.querySelectorAll('#tgPaper .um-in').forEach(x => x.blur());
       tgpSave();
