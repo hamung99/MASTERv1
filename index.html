@@ -530,6 +530,17 @@
       body.um-printing #tgPaper .tg-sheet { page-break-after:always; margin-bottom:0; }
       body.um-printing #tgPaper .tg-sheet:last-child { page-break-after:auto; }
     }
+    /* Menu pilihan cetak (dropdown dari tombol Cetak) */
+    .tg-printwrap { position:relative; display:inline-block; }
+    .tg-printmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:50; min-width:210px; background:#fff; border:1px solid #d1d5db; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.18); padding:4px; }
+    .tg-printmenu button { display:flex; flex-direction:column; align-items:flex-start; width:100%; gap:1px; padding:.4rem .6rem; border:0; background:transparent; color:#1f2937; border-radius:6px; cursor:pointer; text-align:left; font-size:.85rem; }
+    .tg-printmenu button small { color:#6b7280; font-size:.72rem; }
+    .tg-printmenu button:hover { background:#dbeafe; color:#1e40af; }
+    :root[data-theme="dark"] .tg-printmenu { background:#161b22; border-color:#30363d; }
+    :root[data-theme="dark"] .tg-printmenu button { color:#e6edf3; }
+    :root[data-theme="dark"] .tg-printmenu button small { color:#9aa4af; }
+    :root[data-theme="dark"] .tg-printmenu button:hover { background:#1b3a5e; color:#cfe3ff; }
+    @media print { .tg-printmenu { display:none !important; } }
     /* Portrait hemat kertas: beberapa tabel salesman dalam satu halaman, satu tabel tidak terpotong di tengah */
     @media print {
       body.um-printing.tg-portrait #tgPaper { zoom:.6; }   /* total lebar kolom 1156px -> harus <= 733px / zoom */
@@ -760,8 +771,13 @@
           <button type="button" class="pb-btn" id="tgFillAll" title="Isi kolom CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong (yang kurang/TITIP diubah manual)">✔ Bayar Penuh Semua (Cash)</button>
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
           <div class="tg-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
-            <button type="button" class="pb-btn" id="tgPrint" title="Cetak daftar tagihan dan otomatis mengunduh file Excel-nya">🖨 Cetak</button>
-            <select id="tgOrient" class="pb-btn" title="Pengaturan kertas saat cetak tagihan" style="padding:.3rem .4rem"><option value="L">Landscape (1 tabel / halaman)</option><option value="P">Portrait hemat (beberapa tabel / halaman)</option></select>
+            <span class="tg-printwrap">
+              <button type="button" class="pb-btn" id="tgPrint" title="Cetak daftar tagihan dan otomatis mengunduh file Excel-nya">🖨 Cetak ▾</button>
+              <div class="tg-printmenu" id="tgPrintMenu" role="menu" style="display:none">
+                <button type="button" data-o="L" role="menuitem"><b>🗎 Landscape</b><small>1 tabel / halaman</small></button>
+                <button type="button" data-o="P" role="menuitem"><b>🗋 Portrait hemat</b><small>beberapa tabel / halaman</small></button>
+              </div>
+            </span>
             <button type="button" class="pb-btn" id="tgExcel" title="Hanya menyimpan Daftar Tagihan Harian ke file Excel (1 sheet per salesman), tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn danger" id="tgClear">Kosongkan</button>
             <button type="button" class="pb-btn" id="tgArsip" title="Lihat / cetak ulang daftar tagihan tanggal sebelumnya">📚 Arsip</button>
@@ -2887,14 +2903,20 @@
       await arsipSaveTg(tgKind); pbToast('🗂 Tersimpan ke Arsip');
       tgItems = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') !== tgKind); tgPick.clear(); tgUpdatePickN(); tgAfterChange(); tgRender(); await tgSave(); renderTab('lengkap');
     });
-    (function () {   /* ingat pilihan orientasi cetak */
-      const o = document.getElementById('tgOrient');
-      try { const v = localStorage.getItem('tgOrient'); if (v === 'L' || v === 'P') o.value = v; } catch (e) {}
-      o.addEventListener('change', () => { try { localStorage.setItem('tgOrient', o.value); } catch (e) {} });
+    /* Klik Cetak -> muncul menu pilihan; pilih orientasi -> langsung cetak */
+    (function () {
+      const btn = document.getElementById('tgPrint'), menu = document.getElementById('tgPrintMenu');
+      const close = () => { menu.style.display = 'none'; };
+      btn.addEventListener('click', e => { e.stopPropagation(); menu.style.display = menu.style.display === 'none' ? 'block' : 'none'; });
+      document.addEventListener('click', e => { if (!menu.contains(e.target)) close(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      menu.addEventListener('click', e => {
+        const b = e.target.closest('button[data-o]'); if (!b) return;
+        close(); tgDoPrint(b.dataset.o === 'P');
+      });
     })();
-    document.getElementById('tgPrint').addEventListener('click', async () => {
+    async function tgDoPrint(portrait) {
       try { await tgExportExcel(true); } catch (e) { console.error(e); }   /* Cetak = unduh Excel otomatis + cetak */
-      const portrait = document.getElementById('tgOrient').value === 'P';
       const st = document.createElement('style');
       st.id = 'umPageStyle'; st.textContent = '@page { size: A4 ' + (portrait ? 'portrait' : 'landscape') + '; margin: 8mm; }';
       document.head.appendChild(st);
@@ -2905,7 +2927,7 @@
       document.querySelectorAll('#tgPaper .um-in').forEach(x => x.blur());
       tgpSave();
       window.print();
-    });
+    }
 
     /* ----- Simpan Excel: 1 sheet per salesman, kolom A-J sama dengan CONTOHDTH.xlsx ----- */
     async function tgExportExcel(auto) {   /* auto=true: dipanggil dari tombol Cetak, gagal diam-diam supaya pencetakan tidak terhambat */
