@@ -530,6 +530,10 @@
       body.um-printing #tgPaper .tg-sheet { page-break-after:always; margin-bottom:0; }
       body.um-printing #tgPaper .tg-sheet:last-child { page-break-after:auto; }
     }
+    /* Paksa warna latar ikut tercetak (Uang Masuk & Tagihan), tanpa perlu centang "Background graphics" */
+    @media print {
+      body.um-printing .um-paper, body.um-printing .um-paper * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    }
     /* Menu pilihan cetak (dropdown dari tombol Cetak) */
     .tg-printwrap { position:relative; display:inline-block; }
     .tg-printmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:50; min-width:210px; background:#fff; border:1px solid #d1d5db; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.18); padding:4px; }
@@ -3239,7 +3243,8 @@
       } finally { db.close(); }
     }
 
-    const AR_CSS = '.ar-paper{font-family:Arial,sans-serif;color:#000;font-size:10.5pt;background:#fff}' +
+    const AR_CSS = '.ar-paper,.ar-paper *{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.ar-paper{font-family:Arial,sans-serif;color:#000;font-size:10.5pt;background:#fff}' +
       '.ar-paper table{width:100%;border-collapse:collapse;margin-bottom:6px}' +
       '.ar-paper th,.ar-paper td{border:1px solid #000;padding:1px 4px;line-height:1.25;white-space:nowrap}' +
       '.ar-paper th{background:#E7E6E6;text-align:center}.ar-paper .c{text-align:center}.ar-paper .r{text-align:right}' +
