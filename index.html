@@ -2233,8 +2233,11 @@
     function placeSearch(tab) {
       const bar = document.querySelector(tab === 'batal' ? '#tab-batal .pb-bar' : '#tab-lengkap .lengkap-bar');
       if (!bar) return;
-      if (globalSearch.parentNode !== bar) bar.insertBefore(globalSearch, bar.firstChild);
-      if (salesSel.parentNode !== bar || salesSel.previousSibling !== globalSearch) bar.insertBefore(salesSel, globalSearch.nextSibling);
+      /* Data Penjualan: Pembayaran | Sales | Produk | Cari… | (tombol Kirim ke Tagihan rata kanan); tab Batal: Cari | Sales */
+      const order = tab === 'batal' ? [globalSearch, salesSel]
+        : [document.getElementById('payFilter'), salesSel, document.getElementById('prodFilter'), globalSearch];
+      const ok = order.every((n, i) => n.parentNode === bar && (i === 0 ? bar.firstElementChild === n : order[i - 1].nextElementSibling === n));
+      if (!ok) for (let i = order.length - 1; i >= 0; i--) bar.insertBefore(order[i], bar.firstChild);   /* hanya dipindah bila urutan beda (agar kotak cari tidak kehilangan fokus) */
     }
     placeSearch('lengkap');
     const umTabBtn = document.getElementById('umTabBtn');
