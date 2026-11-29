@@ -362,6 +362,7 @@
       '<p style="margin:0 0 .6rem;font-size:.8rem;opacity:.75">Sinkron otomatis aktif bila kode sync sudah diisi (sama di semua perangkat). Mencakup file Excel, pembatalan faktur, harga beli, uang masuk, dan tagihan.</p>' +
       '<div id="lbStatus" style="font-size:.85rem;font-weight:600;padding:.45rem .6rem;border-radius:8px;background:rgba(128,128,128,.15);margin-bottom:.5rem"></div>' +
       '<button type="button" id="lbCode" style="' + btn + '">🔑 Isi / Ubah Kode Sync</button>' +
+      '<button type="button" id="lbLink" style="' + btn + '">🔗 Salin Link Pemasangan (untuk perangkat lain)</button>' +
       '<button type="button" id="lbPush" style="' + btn + '">⬆️ Kirim ke Server sekarang</button>' +
       '<button type="button" id="lbPull" style="' + btn + '">⬇️ Ambil dari Server (ganti data perangkat)</button>' +
       '<button type="button" id="lbExp" style="' + btn + '">💾 Unduh File Backup</button>' +
@@ -375,6 +376,14 @@
       if (c === null) return;
       lsSet(K_CODE, c.trim());
       if (c.trim()) { setState('ok', 'Kode tersimpan, memeriksa server…'); startup(); } else setState('empty', 'Kode sync dikosongkan');
+    };
+    $('lbLink').onclick = function () {   // link rahasia: buka sekali di perangkat lain → kode tersimpan otomatis
+      var c = getCode(false);
+      if (!c) { setState('empty', 'Isi kode sync dulu (tombol 🔑) sebelum membuat link'); return; }
+      var url = location.origin + location.pathname + '#kode=' + encodeURIComponent(c);
+      var done = function () { setState('ok', '🔗 Link disalin. Kirim lewat chat pribadi saja — siapa pun yang punya link ini bisa mengakses data.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt('Salin link ini (rahasia):', url); });
+      else prompt('Salin link ini (rahasia):', url);
     };
     $('lbPush').onclick = function () { push(true); };
     $('lbPull').onclick = function () { pull(false); };
@@ -460,5 +469,22 @@
     if (unsynced && !restoring) { e.preventDefault(); e.returnValue = ''; return ''; }
   });
   setInterval(poll, 60000);
+
+  /* Link pemasangan: buka  https://…/MASTERv1/#kode=KODE  sekali di perangkat baru → kode disimpan di perangkat ini,
+     lalu langsung dihapus dari alamat browser (bagian # tidak pernah dikirim ke server GitHub). */
+  function applyCodeFromHash() {
+    var m = /[#&]kode=([^&]*)/.exec(location.hash || '');
+    if (!m) return false;
+    var c = ''; try { c = decodeURIComponent(m[1]).trim(); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    if (!c) return false;
+    lsSet(K_CODE, c);
+    setState('ok', 'Kode sync tersimpan dari link');
+    showBar('🔑 Kode sync tersimpan di perangkat ini', 'OK', function () {});
+    setTimeout(function () { var t = document.getElementById('lbBarMsg'); if (t && t.textContent.indexOf('Kode sync tersimpan') !== -1) hideBar(); }, 5000);
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (applyCodeFromHash()) startup(); });
+  applyCodeFromHash();
   startup();
 })();
