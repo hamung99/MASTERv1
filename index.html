@@ -572,6 +572,13 @@
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
     .lengkap-bar .search-box { flex: 1 1 150px; width: auto; min-width: 110px; max-width: 250px; }
     .lengkap-bar select { max-width: 150px; }
+    /* Filter aktif (bukan "Semua ...") -> latar biru lembut, sama seperti tombol navigasi aktif */
+    .lengkap-bar select:has(option:checked:not([value=""])) {
+      background-color: #dbeafe; color: #1e40af; border-color: #93c5fd; font-weight: 600;
+    }
+    :root[data-theme="dark"] .lengkap-bar select:has(option:checked:not([value=""])) {
+      background-color: #1b3a5e; color: #cfe3ff; border-color: #388bfd;
+    }
     .lengkap-bar .pb-btn { padding: .3rem .55rem; }
     /* Tombol aksi (Kirim ke Tagihan Tempo/Cash + Kosongkan centang) rata kanan */
     .lengkap-bar #umSendT { margin-left: auto; }
