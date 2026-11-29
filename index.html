@@ -1940,16 +1940,22 @@
       const ids = [...batalSel].filter(k => on ? !batalMap[k] : !!batalMap[k]);
       if (!ids.length) return;
       if (on && !confirm('Batalkan ' + ids.length + ' faktur?\n\nFaktur dicoret dan tidak ikut dihitung di mana pun. Bisa dikembalikan lagi.')) return;
+      let itemChanged = false;
       ids.forEach(k => {
         if (on) { const e = tabState.batal.data.find(x => x.fk === k); batalMap[k] = e ? { at: Date.now(), snap: snapOf(e) } : { at: Date.now() }; }
-        else delete batalMap[k];
+        else {
+          /* Faktur yang dibatalkan lewat modal item: ikut kembalikan semua item-nya, kalau tidak total tetap 0 */
+          if (batalMap[k] && batalMap[k].via === 'modal') {
+            Object.keys(itemBatal).forEach(ik => { if (itemBatal[ik] && itemBatal[ik].fk === k) { delete itemBatal[ik]; itemChanged = true; } });
+          }
+          delete batalMap[k];
+        }
       });
       batalSel.clear();
       let saved = true;
-      try { await saveBatal(); } catch (e) { console.error(e); saved = false; }
-      updateBatalBadge();
-      for (const key of Object.keys(tabState)) tabState[key].dirty = true;
-      renderTab(currentTab);
+      try { await saveBatal(); if (itemChanged) await ibSave(); } catch (e) { console.error(e); saved = false; }
+      /* ibRefresh: terapkan ulang item batal + bangun ulang daftar batal (baris arsip/orphan yang sudah dikembalikan hilang) */
+      ibRefresh();
       pbToast(saved ? (on ? '✖ ' + ids.length + ' faktur dibatalkan' : '↺ ' + ids.length + ' faktur dikembalikan') : 'Berubah di layar, tapi gagal disimpan permanen');
     }
     document.getElementById('pbDo').addEventListener('click', () => pbApply(true));
