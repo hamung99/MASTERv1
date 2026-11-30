@@ -1,6 +1,6 @@
 /* Service Worker - Tagihan & Uang Masuk (online + offline)
    Naikkan angka VER setiap kali upload versi baru agar perangkat lain yang sedang terbuka tahu ada update. */
-const VER = 'pj-v3';
+const VER = 'pj-v4';
 const SHELL = ['./', 'index.html', 'theme.js', 'backup.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'];
 const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
