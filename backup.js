@@ -5,26 +5,33 @@
    - window.LaporanBackup.last    : {kind:'busy'|'ok'|'empty'|'offline'|'error', msg}
    - event 'laporan-sync-state'   : detail = last (dipakai layar "Belum Ada Data")
    Cara kerja: file Excel dipecah & dikirim satu per satu (hanya yang baru), data kecil (batal/harga/uang masuk/tagihan)
-   dikirim sebagai satu paket. Ada nomor revisi (rev) agar satu perangkat tidak menimpa data yang lebih baru. */
+   dikirim per bagian (arsip dipecah per bulan; hanya bagian yang berubah yang dikirim ulang). Ada nomor revisi (rev) agar satu perangkat tidak menimpa data yang lebih baru.
+   Tahun: nama database, kunci server, dan kunci localStorage mengikuti APP_YEAR di index.html (2026 = nama lama, tanpa akhiran). */
 (function () {
   'use strict';
   var SB_URL = 'https://ipoeexoidflzpghzyxwq.supabase.co';
   var SB_KEY = 'sb_publishable__ZagXSp6UF-S28fxr3ZSzQ_06tojN8z';
   var TBL = 'laporan_sync', HDR = 'x-laporan-code';
-  var K_CODE = 'lb_code', K_REV = 'lb_rev', K_SIG = 'lb_sig', K_DEV = 'lb_dev', CH = 600000;
+  /* Tahun aplikasi: diambil dari APP_YEAR di index.html. Aturannya SAMA dengan DB_SFX di index.html:
+     2026 -> tanpa akhiran (data lama tetap terbaca), tahun lain -> '-2027' dst. */
+  var YEAR = '2026';
+  try { if (typeof APP_YEAR !== 'undefined' && APP_YEAR) YEAR = String(APP_YEAR); } catch (e) {}
+  var SFX = YEAR === '2026' ? '' : '-' + YEAR;
+  var PFX = 'laporan' + SFX + ':';          // awalan kunci di server (2026 -> 'laporan:' seperti sebelumnya)
+  var K_CODE = 'lb_code', K_REV = 'lb_rev' + SFX, K_SIG = 'lb_sig' + SFX, K_DEV = 'lb_dev', CH = 600000;
 
-  var D_PJ = { db: 'pj-v1', st: 'pj-data' };
+  var D_PJ = { db: 'pj-v1' + SFX, st: 'pj-data' };
   var OTHERS = [
-    { db: 'pjbatal-v1', st: 'pjbatal-data' },
-    { db: 'pjharga-v1', st: 'pjharga-data' },
-    { db: 'pjuangmasuk-v1', st: 'pjuangmasuk-data' },
-    { db: 'pjtagihan-v1', st: 'pjtagihan-data' },
-    { db: 'pjtitip-v1', st: 'pjtitip-data' },
-    { db: 'pjitembatal-v1', st: 'pjitembatal-data' }];   // Batal item per faktur   // Cek Titip
-  var D_ARSIP = { db: 'pjarsip-v1', st: 'arsip' };   // Arsip riwayat Tagihan & Uang Masuk (banyak kunci)
-  var D_PARSE = { db: 'pj-parse-v1', st: 'c' };
+    { db: 'pjbatal-v1' + SFX, st: 'pjbatal-data' },
+    { db: 'pjharga-v1' + SFX, st: 'pjharga-data' },
+    { db: 'pjuangmasuk-v1' + SFX, st: 'pjuangmasuk-data' },
+    { db: 'pjtagihan-v1' + SFX, st: 'pjtagihan-data' },
+    { db: 'pjtitip-v1' + SFX, st: 'pjtitip-data' },
+    { db: 'pjitembatal-v1' + SFX, st: 'pjitembatal-data' }];   // Batal item per faktur   // Cek Titip
+  var D_ARSIP = { db: 'pjarsip-v1' + SFX, st: 'arsip' };   // Arsip riwayat Tagihan & Uang Masuk (banyak kunci)
+  var D_PARSE = { db: 'pj-parse-v1' + SFX, st: 'c' };
 
-  var K_BK = 'lb_bk_last', K_MORN = 'lb_rm_morn', K_SNZ = 'lb_rm_snz', K_EXIT = 'lb_rm_exit';
+  var K_BK = 'lb_bk_last' + SFX, K_MORN = 'lb_rm_morn', K_SNZ = 'lb_rm_snz', K_EXIT = 'lb_rm_exit';
   var EVE_H = 16;            // pengingat sore mulai pukul ini (16 = 16:00)
   var remindNeed = false, hasDataCache = null;
   var busy = false, restoring = false, pushT = null, unsynced = false, warnT = null;
@@ -171,6 +178,11 @@
     return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '-' + u.length.toString(36);
   }
   function hashStr(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '-' + s.length.toString(36); }
+  function hash2(s) {      // sidik jari bagian data: 2 hash 32-bit + panjang (dipakai untuk membandingkan isi bagian lokal vs server)
+    var h1 = 0x811c9dc5, h2 = 5381;
+    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '-' + s.length.toString(36);
+  }
 
   /* ---------- baca data lokal ---------- */
   function readFiles() {
@@ -186,16 +198,41 @@
       return out;
     }).catch(function () { return []; });
   }
-  function readOtherJson() {
-    var o = {};
-    return Promise.all(OTHERS.map(function (d) { return idbGet(d).then(function (v) { if (v !== undefined) o[d.db] = enc(v); }); })
-      .concat([idbGetAll(D_ARSIP).then(function (m) { if (Object.keys(m).length) o[D_ARSIP.db] = enc(m); }).catch(function () {})]))
-      .then(function () { return JSON.stringify(o); });
+  function readOtherObj() {   // semua data selain file penjualan -> objek {nama db: nilai} (urutan kunci tetap, arsip terakhir)
+    var vals = {}, arsip = null;
+    return Promise.all(OTHERS.map(function (d) { return idbGet(d).then(function (v) { vals[d.db] = v; }); })
+      .concat([idbGetAll(D_ARSIP).then(function (m) { arsip = m; }).catch(function () {})]))
+      .then(function () {
+        var o = {};
+        OTHERS.forEach(function (d) { if (vals[d.db] !== undefined) o[d.db] = enc(vals[d.db]); });
+        if (arsip && Object.keys(arsip).length) o[D_ARSIP.db] = enc(arsip);
+        return o;
+      });
+  }
+  function arsipMonth(k) { var m = /(\d{4}-\d{2})-\d{2}$/.exec(String(k)); return m ? m[1] : 'misc'; }
+  function buildUnits(o) {    // pecah jadi bagian kecil: tiap store biasa 1 bagian, arsip 1 bagian per bulan
+    var units = [];
+    OTHERS.forEach(function (d) {
+      if (o[d.db] !== undefined) { var j = JSON.stringify(o[d.db]); units.push({ k: d.db, json: j, h: hash2(j) }); }
+    });
+    var ar = o[D_ARSIP.db];
+    if (ar) {
+      var by = {};
+      Object.keys(ar).sort().forEach(function (key) { var m = arsipMonth(key); (by[m] = by[m] || {})[key] = ar[key]; });
+      Object.keys(by).sort().forEach(function (m) { var j = JSON.stringify(by[m]); units.push({ k: 'arsip_' + m, json: j, h: hash2(j) }); });
+    }
+    return units;
   }
   function localSig() {
-    return Promise.all([readFiles(), readOtherJson()]).then(function (a) {
-      var s = a[0].map(function (f) { return f.name + '|' + fid(f.buf); }).join(';') + '#' + a[1];
-      return { sig: hashStr(s), files: a[0], other: a[1] };
+    return Promise.all([readFiles(), readOtherObj()]).then(function (a) {
+      var files = a[0], o = a[1], units = buildUnits(o);
+      var fpart = files.map(function (f) { return f.name + '|' + fid(f.buf); }).join(';');
+      var sig = 'v2:' + hash2(fpart + '#' + units.map(function (u) { return u.k + '=' + u.h; }).join(';'));
+      var old = lsGet(K_SIG);
+      if (old && old.indexOf('v2:') !== 0) {   // tanda tangan format lama (sebelum update): cocokkan sekali, lalu pindah ke format baru
+        if (hashStr(fpart + '#' + JSON.stringify(o)) === old) lsSet(K_SIG, sig);
+      }
+      return { sig: sig, files: files, other: o, units: units };
     });
   }
 
@@ -244,13 +281,14 @@
     busy = true; setState('busy', 'Menyiapkan data…');
     return localSig().then(function (L) {
       if (!L.files.length) { busy = false; setState('empty', 'Belum ada file penjualan di perangkat ini, tidak ada yang dikirim'); return false; }
-      return getRow(code, 'laporan:meta').then(function (meta) {
+      return getRow(code, PFX + 'meta').then(function (meta) {
         var cr = meta ? (meta.rev || 0) : 0, lr = +lsGet(K_REV) || 0;
         if (cr > lr) {
           if (!manual) { busy = false; setState('error', 'Server berisi data lebih baru (dari perangkat lain). Buka Menu → Backup / Sync untuk memilih.'); showBar('Data di server lebih baru', 'Pilih…', LB.open); return false; }
           if (!confirm('Server berisi data yang LEBIH BARU dari perangkat lain.\nTimpa dengan data di perangkat ini?')) { busy = false; setState('ok', 'Dibatalkan'); return false; }
         }
         var have = {}; ((meta && meta.files) || []).forEach(function (f) { have[f.id] = 1; });
+        var prevU = {}; ((meta && meta.units) || []).forEach(function (u) { prevU[u.k] = u; });   // bagian data lain di server (format lama: kosong -> kirim semua)
         var files = [], ups = [];
         L.files.forEach(function (f) {
           var id = fid(f.buf), n = Math.max(1, Math.ceil(Math.ceil(f.buf.byteLength / 3) * 4 / CH));
@@ -259,12 +297,16 @@
         });
         var p = Promise.resolve();
         ups.forEach(function (u, k) {
-          p = p.then(function () { return putChunks(code, 'laporan:file:' + u.id + ':', ab2b64(u.buf), 'Mengirim file ' + (k + 1) + '/' + ups.length + ' —'); });
+          p = p.then(function () { return putChunks(code, PFX + 'file:' + u.id + ':', ab2b64(u.buf), 'Mengirim file ' + (k + 1) + '/' + ups.length + ' —'); });
         });
-        return p.then(function () { return putChunks(code, 'laporan:other:', L.other, 'Mengirim data lain'); })
-          .then(function (otherN) {
+        var uUps = L.units.filter(function (u) { return !(prevU[u.k] && prevU[u.k].h === u.h); });   // hanya bagian yang berubah
+        uUps.forEach(function (u, k) {
+          p = p.then(function () { return putChunks(code, PFX + 'u:' + u.k + ':', u.json, 'Mengirim data lain ' + (k + 1) + '/' + uUps.length + ' —').then(function (n) { u.n = n; }); });
+        });
+        return p.then(function () {
+            var um = L.units.map(function (u) { return { k: u.k, h: u.h, n: u.n !== undefined ? u.n : prevU[u.k].n }; });
             var rev = Math.max(cr, lr) + 1;
-            return putRow(code, 'laporan:meta', { rev: rev, at: Date.now(), device: devId(), files: files, other_n: otherN }).then(function () {
+            return putRow(code, PFX + 'meta', { rev: rev, at: Date.now(), device: devId(), files: files, units: um }).then(function () {
               lsSet(K_REV, String(rev)); lsSet(K_SIG, L.sig); hideBar(); unsynced = false; hideWarn(); busy = false;
               setState('ok', '☁️ Tersinkron ' + hhmm() + ' • ' + files.length + ' file');
               return true;
@@ -275,13 +317,34 @@
   }
 
   /* ---------- AMBIL ---------- */
+  function fetchOther(code, meta) {   // data selain file penjualan dari server: format baru (per bagian) atau format lama (satu paket)
+    if (!meta.units) return getChunks(code, PFX + 'other:', meta.other_n || 0, 'Mengambil data lain').then(function (json) { return json ? JSON.parse(json) : {}; });
+    return readOtherObj().catch(function () { return {}; }).then(function (lo) {
+      var lu = {}; buildUnits(lo).forEach(function (u) { lu[u.k] = u; });
+      var o = {}, arsip = {}, q = Promise.resolve(), nU = meta.units.length;
+      meta.units.forEach(function (mu, i) {
+        q = q.then(function () {
+          var got = (lu[mu.k] && lu[mu.k].h === mu.h) ? Promise.resolve(lu[mu.k].json)   // sama dengan yang di perangkat: tidak perlu diunduh
+            : getChunks(code, PFX + 'u:' + mu.k + ':', mu.n, 'Mengambil data lain ' + (i + 1) + '/' + nU + ' —').then(function (s) {
+              if (hash2(s) !== mu.h) throw new Error('Data server sedang diperbarui perangkat lain, coba lagi sebentar lagi');
+              return s;
+            });
+          return got.then(function (s) {
+            var v = JSON.parse(s);
+            if (mu.k.indexOf('arsip_') === 0) Object.keys(v).forEach(function (k) { arsip[k] = v[k]; }); else o[mu.k] = v;
+          });
+        });
+      });
+      return q.then(function () { o[D_ARSIP.db] = arsip; return o; });   // arsip mengikuti server (termasuk bila kosong)
+    });
+  }
   function pull(auto) {
     if (busy || restoring) return Promise.resolve(false);
     var code = getCode(!auto);
     if (!code) { setState('empty', 'Kode sync belum diisi'); return Promise.resolve(false); }
     if (!navigator.onLine) { setState('offline', 'Offline — tidak bisa mengambil data server'); return Promise.resolve(false); }
     busy = true; setState('busy', 'Mengambil data server…');
-    return getRow(code, 'laporan:meta').then(function (meta) {
+    return getRow(code, PFX + 'meta').then(function (meta) {
       if (!meta || !meta.files) { busy = false; setState('empty', 'Belum ada data di server'); if (!auto) alert('Belum ada data di server dengan kode sync ini.'); return false; }
       if (!auto && !confirm('Data di perangkat ini akan DIGANTI dengan data server (' + meta.files.length + ' file Excel). Lanjutkan?')) { busy = false; setState('ok', 'Dibatalkan'); return false; }
       return readFiles().then(function (local) {
@@ -290,14 +353,13 @@
         meta.files.forEach(function (mf, idx) {
           p = p.then(function () {
             if (byId[mf.id]) { out[idx] = { name: mf.name, buf: byId[mf.id] }; return; }
-            return getChunks(code, 'laporan:file:' + mf.id + ':', mf.n, 'Mengambil file ' + (idx + 1) + '/' + meta.files.length + ' —')
+            return getChunks(code, PFX + 'file:' + mf.id + ':', mf.n, 'Mengambil file ' + (idx + 1) + '/' + meta.files.length + ' —')
               .then(function (b64) { out[idx] = { name: mf.name, buf: b642ab(b64) }; });
           });
         });
-        return p.then(function () { return getChunks(code, 'laporan:other:', meta.other_n || 0, 'Mengambil data lain'); })
-          .then(function (json) {
+        return p.then(function () { return fetchOther(code, meta); })
+          .then(function (obj) {
             restoring = true;
-            var obj = json ? JSON.parse(json) : {};
             return idbPut(D_PJ, { files: out })
               .then(function () { return putOthers(obj); })
               .then(function () { return idbClear(D_PARSE); })
@@ -311,12 +373,12 @@
   /* ---------- file backup ---------- */
   function exportFile() {
     setState('busy', 'Menyiapkan file backup…');
-    return Promise.all([readFiles(), readOtherJson()]).then(function (a) {
-      var payload = { v: 2, at: Date.now(), files: a[0].map(function (f) { return { name: f.name, b64: ab2b64(f.buf) }; }), other: JSON.parse(a[1]) };
+    return Promise.all([readFiles(), readOtherObj()]).then(function (a) {
+      var payload = { v: 2, y: YEAR, at: Date.now(), files: a[0].map(function (f) { return { name: f.name, b64: ab2b64(f.buf) }; }), other: a[1] };
       var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       var el = document.createElement('a'), d = new Date();
       el.href = URL.createObjectURL(blob);
-      el.download = 'backup-laporan-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+      el.download = 'backup-laporan-' + (SFX ? 'tahun' + YEAR + '-' : '') + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
       document.body.appendChild(el); el.click(); el.remove();
       setTimeout(function () { URL.revokeObjectURL(el.href); }, 5000);
       lsSet(K_BK, String(Date.now()));
@@ -332,6 +394,8 @@
     fr.onload = function () {
       var p;
       try { p = JSON.parse(fr.result); } catch (e) { setState('error', 'File bukan backup yang valid'); return; }
+      var py = p && p.y ? String(p.y) : '2026';   // backup lama (tanpa tahun) dianggap 2026
+      if (py !== YEAR) { alert('File backup ini untuk tahun ' + py + ', sedangkan aplikasi ini tahun ' + YEAR + '.\nBuka aplikasi tahun ' + py + ' untuk memulihkannya.'); setState('error', 'File backup beda tahun (' + py + '), tidak dipulihkan'); return; }
       var other = p && (p.other || null), files = p && p.files;
       if (p && p.stores && !other) {   // format backup versi sebelumnya
         other = {}; OTHERS.forEach(function (d) { if (p.stores[d.db] !== undefined) other[d.db] = p.stores[d.db]; });
@@ -386,7 +450,7 @@
     var btn = 'display:block;width:100%;margin:.35rem 0;padding:.55rem .7rem;border:1px solid var(--border,#ccc);border-radius:8px;background:var(--card,#fff);color:var(--text,#222);font:600 .9rem system-ui,sans-serif;cursor:pointer;text-align:left';
     ov.innerHTML =
       '<div style="width:100%;max-width:430px;max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--text,#222);border:1px solid var(--border,#ccc);border-radius:12px;padding:1rem 1.1rem;font-family:system-ui,sans-serif">' +
-      '<h3 style="margin:0 0 .3rem;font-size:1.05rem">☁️ Backup / Sync Data</h3>' +
+      '<h3 style="margin:0 0 .3rem;font-size:1.05rem">☁️ Backup / Sync Data' + (SFX ? ' — Tahun ' + YEAR : '') + '</h3>' +
       '<p style="margin:0 0 .6rem;font-size:.8rem;opacity:.75">Sinkron otomatis aktif bila kode sync sudah diisi (sama di semua perangkat). Mencakup file Excel, pembatalan faktur, harga beli, uang masuk, dan tagihan.</p>' +
       '<div id="lbStatus" style="font-size:.85rem;font-weight:600;padding:.45rem .6rem;border-radius:8px;background:rgba(128,128,128,.15);margin-bottom:.5rem"></div>' +
       '<button type="button" id="lbCode" style="' + btn + '">🔑 Isi / Ubah Kode Sync</button>' +
@@ -445,7 +509,7 @@
     }, 2000);
   }
   try {
-    new BroadcastChannel('laporan-data').onmessage = function () {
+    new BroadcastChannel('laporan-data' + SFX).onmessage = function () {
       unsynced = true;                                   // ada perubahan yang belum sampai ke server
       hasDataCache = null; updateBadge();
       clearTimeout(warnT);
@@ -516,7 +580,7 @@
         return;
       }
       if (!navigator.onLine) { setState(has ? 'ok' : 'offline', has ? 'Offline — memakai data di perangkat' : 'Offline'); return; }
-      return getRow(code, 'laporan:meta').then(function (meta) {
+      return getRow(code, PFX + 'meta').then(function (meta) {
         var cr = meta ? (meta.rev || 0) : 0, lr = +lsGet(K_REV) || 0;
         if (!meta) { if (has) return push(false); setState('empty', 'Belum ada data di server'); return; }
         if (cr > lr) {
@@ -536,7 +600,7 @@
     localSig().then(function (L) {
       if (L.sig !== lsGet(K_SIG)) { if (L.files.length) { unsynced = true; schedulePush(); } return; }
       unsynced = false; hideWarn();
-      return getRow(code, 'laporan:meta').then(function (meta) {
+      return getRow(code, PFX + 'meta').then(function (meta) {
         if (meta && (meta.rev || 0) > (+lsGet(K_REV) || 0)) showBar('Ada data baru dari perangkat lain', 'Ambil sekarang', function () { pull(true); });
       });
     }).catch(function () {});
