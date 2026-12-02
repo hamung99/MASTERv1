@@ -5,7 +5,7 @@
 <script src="theme.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1b5e20">
+  <meta name="theme-color" content="#0d47a1">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tagihan &amp; Uang Masuk">
@@ -577,6 +577,16 @@
     :root[data-theme="dark"] .lengkap-bar select {
       background: #161b22; color: var(--text); border-color: var(--border);
     }
+    /* Tombol filter pembayaran: Semua | Cash | Tempo */
+    .pay-seg { display:inline-flex; flex:0 0 auto; height:26.6px; box-sizing:border-box; border:1px solid #0d47a1; border-radius:6px; overflow:hidden; }
+    .pay-seg button { padding:0 .8rem; border:0; border-right:1px solid #0d47a1; background:#fff; color:#0d47a1; font-size:.8rem; font-weight:600; cursor:pointer; line-height:1.2; white-space:nowrap; }
+    .pay-seg button:last-child { border-right:0; }
+    .pay-seg button:hover { background:#e3edfb; }
+    .pay-seg button.on, .pay-seg button.on:hover { background:#0d47a1; color:#fff; }
+    :root[data-theme="dark"] .pay-seg { border-color:#388bfd; }
+    :root[data-theme="dark"] .pay-seg button { background:#161b22; color:#cfe3ff; border-right-color:#388bfd; }
+    :root[data-theme="dark"] .pay-seg button:hover { background:#1f2630; }
+    :root[data-theme="dark"] .pay-seg button.on, :root[data-theme="dark"] .pay-seg button.on:hover { background:#1f4e8c; color:#fff; }
   
     /* === Warna tombol navigasi: tidak aktif netral, aktif biru tipis === */
     .um-btn, .tab-sel { background-color:#fff !important; color:#374151 !important; border:1px solid #d1d5db !important; font-weight:600; }
@@ -715,11 +725,16 @@
       <div class="tab-content active" id="tab-lengkap">
         <div class="lengkap-bar">
           <select id="salesFilter" title="Filter sales"><option value="">Semua Sales</option></select>
-          <select id="payFilter" title="Filter pembayaran">
-            <option value="">Semua Pembayaran</option>
-            <option value="CASH">Cash</option>
-            <option value="TEMPO">Tempo</option>
-          </select>
+          <div id="payWrap" class="pay-seg" role="group" aria-label="Filter pembayaran">
+            <select id="payFilter" title="Filter pembayaran" hidden>
+              <option value="">Semua Pembayaran</option>
+              <option value="CASH">Cash</option>
+              <option value="TEMPO">Tempo</option>
+            </select>
+            <button type="button" data-pay="" class="on">Semua</button>
+            <button type="button" data-pay="CASH">Cash</button>
+            <button type="button" data-pay="TEMPO">Tempo</button>
+          </div>
           <select id="prodFilter" title="Filter produk">
             <option value="">Semua Produk</option>
             <option value="MINYAK">Minyak Fitri</option>
@@ -1280,7 +1295,7 @@
 
       // Reset filter Data Lengkap supaya data baru langsung tampil semua
       salesFilter = '';
-      const pf = document.getElementById('payFilter'); if (pf) pf.value = '';
+      const pf = document.getElementById('payFilter'); if (pf) { pf.value = ''; document.querySelectorAll('#payWrap button').forEach(b => b.classList.toggle('on', b.dataset.pay === '')); }
       const rf = document.getElementById('prodFilter'); if (rf) rf.value = '';
 
       const cache = await pcLoad();
@@ -1527,7 +1542,18 @@
     }
 
     // Filter khusus tab Data Lengkap
+    function paySync() {
+      const v = document.getElementById('payFilter').value;
+      document.querySelectorAll('#payWrap button').forEach(b => b.classList.toggle('on', b.dataset.pay === v));
+    }
+    document.querySelectorAll('#payWrap button').forEach(b => b.addEventListener('click', () => {
+      const pf = document.getElementById('payFilter');
+      if (pf.value === b.dataset.pay) return;
+      pf.value = b.dataset.pay;
+      pf.dispatchEvent(new Event('change'));
+    }));
     document.getElementById('payFilter').addEventListener('change', () => {
+      paySync();
       tabState.lengkap.page = 1;
       applyFilter('lengkap');
       if (currentTab === 'lengkap') renderTab('lengkap');
@@ -2279,7 +2305,7 @@
       if (!bar) return;
       /* Data Penjualan: Pembayaran | Sales | Produk | Cari… | (tombol Kirim ke Tagihan rata kanan); tab Batal: Cari | Sales */
       const order = tab === 'batal' ? [globalSearch, salesSel]
-        : [document.getElementById('payFilter'), salesSel, document.getElementById('prodFilter'), globalSearch];
+        : [document.getElementById('payWrap'), salesSel, document.getElementById('prodFilter'), globalSearch];
       const ok = order.every((n, i) => n.parentNode === bar && (i === 0 ? bar.firstElementChild === n : order[i - 1].nextElementSibling === n));
       if (!ok) for (let i = order.length - 1; i >= 0; i--) bar.insertBefore(order[i], bar.firstChild);   /* hanya dipindah bila urutan beda (agar kotak cari tidak kehilangan fokus) */
     }
