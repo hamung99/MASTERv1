@@ -3645,6 +3645,14 @@
     w.classList.remove('loading');
     t.textContent = 'Belum Ada Data';
     p.innerHTML = 'Klik <strong>Menu</strong> di pojok kanan atas → <strong>Upload File Excel</strong><br>untuk memulai. Bisa upload banyak file (per bulan).';
+    /* Data kosong setelah sinkron (device baru / Incognito): langsung tampilkan popup isi kode sync.
+       Hanya sekali per sesi tab supaya tidak mengganggu bila popup ditutup. */
+    try {
+      if (!sessionStorage.getItem('autoSyncPrompt') && window.LaporanBackup && typeof window.LaporanBackup.open === 'function') {
+        sessionStorage.setItem('autoSyncPrompt', '1');
+        window.LaporanBackup.open();
+      }
+    } catch (e) {}
   }
   function onState(st) {
     if (!st || st.kind === 'busy') return;
