@@ -523,6 +523,7 @@
     /* === Data Tagihan (DTH) === */
     #tgPaper { min-width:1000px; }
     #tgPaper .tg-sheet { margin-bottom:34px; }
+    #tgPaper tr.tg-row td { height:40px; vertical-align:middle; }   /* baris lebih tinggi: ruang menulis CASH/TRANSFER pakai pulpen */
     #tgPaper .tg-meta { font-weight:700; font-size:11pt; line-height:1.5; margin-bottom:4px; }
     #tgPaper .tg-meta span { display:inline-block; min-width:150px; }
     #tgPaper .tg-ttl { font-size:14pt; font-weight:700; margin-bottom:6px; }
@@ -2895,7 +2896,7 @@
             : '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="' + f + '" inputmode="numeric" value="' + umFmt(it[f]) + '"></td>';
           const noteCell = sent ? '<td>' + umEsc(it.ket) + '</td>'
             : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="TITIP / catatan" value="' + umEsc(it.ket) + '"></td>';
-          h += '<tr><td class="c">' + (k + 1) + '</td>' +
+          h += '<tr class="tg-row"><td class="c">' + (k + 1) + '</td>' +
             '<td class="c">' + umEsc(it.noFaktur) + '</td>' +
             '<td>' + umEsc(it.toko) + '</td>' +
             '<td>' + umEsc(it.alamat) + '</td>' +
@@ -3102,6 +3103,7 @@
           put(r, 7, umNum(it.tagihan) || null, { ...B, h: 'right', num: true });
           put(r, 8, umNum(it.pc) || null, { ...B, h: 'right', num: true }); put(r, 9, umNum(it.pt) || null, { ...B, h: 'right', num: true });
           put(r, 10, it.jenis === 'M' ? 'MINYAK' : 'RUPA2', B); put(r, 11, it.ket || null, B);
+          ws.getRow(r).height = 30;   /* tinggi baris: ruang menulis CASH/TRANSFER pakai pulpen */
           r++;
         });
         const last = r - 1, T = { bold: true, bg: 'F2F2F2', border: true };
