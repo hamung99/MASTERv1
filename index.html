@@ -602,6 +602,8 @@
     .tab-sel { background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important; background-repeat:no-repeat !important; background-position:right .6rem center !important; background-size:12px !important; }
     .tab-sel.is-on { background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231e40af' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important; }
     .um-btn .tab-n { background:#f59e0b; }
+    /* Tombol Cetak Tagihan berkedip: ada faktur baru terkirim & siap cetak; berhenti setelah tombol diklik */
+    .um-btn.tg-blink, :root[data-theme="dark"] .um-btn.tg-blink { background-color:var(--blinkBg,#1976d2) !important; color:var(--blinkFg,#fff) !important; border-color:var(--blinkBd,#0d47a1) !important; animation:umBlink 1s ease-in-out infinite; }
     :root[data-theme="dark"] .um-btn, :root[data-theme="dark"] .tab-sel { background-color:#161b22 !important; color:#e6edf3 !important; border-color:#30363d !important; }
     :root[data-theme="dark"] .um-btn:hover, :root[data-theme="dark"] .tab-sel:hover { background-color:#1f2630 !important; }
     :root[data-theme="dark"] .um-btn.active, :root[data-theme="dark"] .tab-sel.is-on { background-color:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; }
@@ -2772,11 +2774,21 @@
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('tg'); bc.close(); } catch (e) {}
       } catch (e) { console.error('Gagal menyimpan Data Tagihan:', e); pbToast('Gagal menyimpan Data Tagihan permanen'); }
     }
+    /* Penanda kedip tombol Cetak Tagihan (disimpan supaya tetap ada setelah reload) */
+    const TGNEW_KEY = 'tgNew-v1' + DB_SFX;
+    let tgNew = { T: false, D: false };
+    try { const v = JSON.parse(localStorage.getItem(TGNEW_KEY) || '{}'); tgNew = { T: !!v.T, D: !!v.D }; } catch (e) {}
+    function tgNewSet(kind, on) {
+      tgNew[kind] = !!on;
+      try { localStorage.setItem(TGNEW_KEY, JSON.stringify(tgNew)); } catch (e) {}
+    }
     function tgAfterChange() {
       tgSet = new Set(tgItems.map(x => x.fk));
       const wT = tgItems.filter(x => x.tab === 'T' && !umSet.has(x.fk)).length, wC = tgItems.filter(x => x.tab !== 'T' && !umSet.has(x.fk)).length;
       document.getElementById('tgN').textContent = wT || '';
       document.getElementById('tgNC').textContent = wC || '';
+      document.getElementById('tgTabBtn').classList.toggle('tg-blink', tgNew.T && wT > 0);
+      document.getElementById('tgTabBtnC').classList.toggle('tg-blink', tgNew.D && wC > 0);
       document.getElementById('tgDate').value = tgMeta.date || '';
     }
 
@@ -2815,6 +2827,7 @@
         });
         added++;
       });
+      if (added) tgNewSet(kind, true);   /* tombol Cetak Tagihan berkedip: data terkirim & siap cetak */
       umUpdatePickN();
       tgAfterChange();
       await tgSave();
@@ -2852,6 +2865,7 @@
       document.getElementById('umTabBtn').classList.remove('active');
       document.getElementById('ttTabBtn').classList.remove('active');
       tgKind = kind;
+      if (tgNew[kind]) { tgNewSet(kind, false); tgAfterChange(); }   /* sudah dibuka: kedip berhenti */
       currentTab = 'tagihan';
       document.getElementById('tab-tagihan').classList.add('active');
       tgTabBtn.classList.toggle('active', kind === 'T');
