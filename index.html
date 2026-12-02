@@ -490,12 +490,17 @@
     .um-paper table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:10.5pt; }
     .um-paper thead { position:static; }
     .um-paper th, .um-paper td, :root[data-theme="dark"] .um-paper th, :root[data-theme="dark"] .um-paper td { background:#fff; color:#000; border:1px solid #000; padding:1px 4px; line-height:1.25; white-space:nowrap; overflow:hidden; }
-    .um-paper th, :root[data-theme="dark"] .um-paper th { background:#E7E6E6; font-weight:700; text-align:center; }
+    .um-paper th, :root[data-theme="dark"] .um-paper th { background:#F8CBAD; font-weight:700; text-align:center; }
     .um-paper tr:hover td, :root[data-theme="dark"] .um-paper tr:hover td { background:#fff; }
     .um-paper td.nb, .um-paper th.nb, :root[data-theme="dark"] .um-paper td.nb, :root[data-theme="dark"] .um-paper th.nb { border:none !important; background:#fff; overflow:visible; }
-    .um-paper td.sec, :root[data-theme="dark"] .um-paper td.sec { background:#D9E1F2; font-weight:700; border:none; overflow:visible; }
-    .um-paper td.sub, :root[data-theme="dark"] .um-paper td.sub { background:#F2F2F2; font-weight:700; }
-    .um-paper td.gtot, :root[data-theme="dark"] .um-paper td.gtot { background:#FFF2CC; font-weight:700; }
+    /* Warna disamakan dengan Excel staf: peach (judul/total), kuning (Minyak), abu-biru (Rupa-rupa) */
+    .um-paper td.sec, :root[data-theme="dark"] .um-paper td.sec { background:#fff; font-weight:700; border:none; overflow:visible; }
+    .um-paper td.sub, :root[data-theme="dark"] .um-paper td.sub { background:#F8CBAD; font-weight:700; }
+    .um-paper td.gtot, :root[data-theme="dark"] .um-paper td.gtot { background:#F8CBAD; font-weight:700; }
+    .um-paper td.wb, :root[data-theme="dark"] .um-paper td.wb { background:#fff; font-weight:700; }
+    .um-paper .pc { background:#F8CBAD !important; }
+    .um-paper .ym { background:#FFFF99 !important; }
+    .um-paper .gr { background:#CDCFDC !important; }
     .um-paper .r { text-align:right; font-variant-numeric:tabular-nums; }
     .um-paper .c { text-align:center; }
     .um-paper .um-in { width:100%; border:0; background:transparent; color:#000; font:inherit; padding:0; margin:0; outline:none; }
@@ -2421,7 +2426,7 @@
     }
 
     function umNumCell(i, c, it) {
-      return '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="' + c + '" inputmode="numeric" value="' + umFmt(it[c]) + '"></td>';
+      return '<td class="r' + (c === 'mc' || c === 'mt' ? ' ym' : c === 'rc' || c === 'rt' ? ' gr' : '') + '"><input class="um-in n" data-i="' + i + '" data-f="' + c + '" inputmode="numeric" value="' + umFmt(it[c]) + '"></td>';
     }
     function umRowCells(i, it, n, salesCell) {
       return '<td class="c">' + n + '</td>' + salesCell +
@@ -2436,17 +2441,18 @@
         '<td class="r"><b data-k="r' + i + '"></b></td>' +
         '<td class="um-act um-noprint c"><button data-act="move" data-i="' + i + '" title="' + (it.tab === 'T' ? 'Pindah ke Cash Dropping' : 'Pindah ke Piutang Tempo') + '">⇄</button><button data-act="del" data-i="' + i + '" title="Hapus dari laporan">✕</button></td>';
     }
+    function umColCls(c) { return c === 'mc' || c === 'mt' ? 'ym' : 'gr'; }
     function umTotRow(label, key, cls) {
       return '<tr><td class="nb" colspan="4"></td><td class="' + cls + ' c" colspan="3">' + label + '</td>' +
         '<td class="' + cls + ' r"><span data-k="' + key + '_tag"></span></td>' +
-        UM_COLS.map(c => '<td class="' + cls + ' r"><span data-k="' + key + '_' + c + '" data-z="1"></span></td>').join('') +
-        '<td class="' + cls + '"></td><td class="' + cls + ' r"><span data-k="' + key + '_tot" data-z="1"></span></td><td class="nb um-noprint"></td></tr>';
+        UM_COLS.map(c => '<td class="' + cls + ' r ' + umColCls(c) + '"><span data-k="' + key + '_' + c + '" data-z="1"></span></td>').join('') +
+        '<td class="wb"></td><td class="' + cls + ' r"><span data-k="' + key + '_tot" data-z="1"></span></td><td class="nb um-noprint"></td></tr>';
     }
     function umHead(firstTitle, tagTitle) {
       return '<thead>' +
-        '<tr><th rowspan="3">NO</th><th rowspan="3">' + firstTitle + '</th><th rowspan="3">NO FAKTUR</th><th rowspan="3">NAMA TOKO</th><th rowspan="3">ALAMAT</th><th rowspan="3">TGL FAKTUR</th><th rowspan="3">JT</th><th rowspan="3">' + tagTitle + '</th><th colspan="4">PEMBAYARAN</th><th rowspan="3">KETERANGAN</th><th rowspan="3">TOTAL</th><th rowspan="3" class="um-noprint nb"></th></tr>' +
-        '<tr><th colspan="2">MINYAK</th><th colspan="2">RUPA-RUPA</th></tr>' +
-        '<tr><th>CASH</th><th>TRANSFER/BG</th><th>CASH</th><th>TRANSFER/BG</th></tr></thead>';
+        '<tr><th class="pc" rowspan="3">NO</th><th class="pc" rowspan="3">' + firstTitle + '</th><th class="pc" rowspan="3">NO FAKTUR</th><th class="pc" rowspan="3">NAMA TOKO</th><th class="pc" rowspan="3">ALAMAT</th><th class="pc" rowspan="3">TGL FAKTUR</th><th class="pc" rowspan="3">JT</th><th class="pc" rowspan="3">' + tagTitle + '</th><th class="pc" colspan="4">PEMBAYARAN</th><th class="pc" rowspan="3">KETERANGAN</th><th class="pc" rowspan="3">TOTAL</th><th rowspan="3" class="um-noprint nb"></th></tr>' +
+        '<tr><th class="ym" colspan="2">MINYAK</th><th class="gr" colspan="2">RUPA-RUPA</th></tr>' +
+        '<tr><th class="ym">CASH</th><th class="ym">TRANSFER/BG</th><th class="gr">CASH</th><th class="gr">TRANSFER/BG</th></tr></thead>';
     }
     const UM_COLGROUP = '<colgroup><col style="width:44px"><col style="width:110px"><col style="width:150px"><col style="width:175px"><col style="width:150px"><col style="width:95px"><col style="width:95px"><col style="width:125px"><col style="width:105px"><col style="width:105px"><col style="width:105px"><col style="width:105px"><col style="width:170px"><col style="width:110px"><col class="um-noprint" style="width:56px"></colgroup>';
 
@@ -2485,15 +2491,22 @@
       h += '</tbody></table>';
       h += '<table>' + UM_COLGROUP + '<tbody>' + umTotRow('UANG MASUK CASH', 'dt', 'gtot') + '</tbody></table>';
 
+      /* Ringkasan bawah: meniru susunan di Excel staf */
       h += '<div style="height:12px"></div><table>' + UM_COLGROUP + '<tbody>' +
-        '<tr><td class="nb" colspan="4"></td><td class="gtot c" colspan="4">TOTAL UANG MASUK</td>' +
-        UM_COLS.map(c => '<td class="gtot r"><span data-k="all_' + c + '" data-z="1"></span></td>').join('') + '<td class="nb" colspan="2"></td><td class="nb um-noprint"></td></tr>' +
-        '<tr><td class="nb" colspan="4"></td><td class="gtot c" colspan="4">TOTAL CASH</td><td class="gtot r" colspan="4"><span data-k="cash" data-z="1"></span></td><td class="nb" colspan="2"></td><td class="nb um-noprint"></td></tr>' +
-        '<tr><td class="nb" colspan="4"></td><td class="gtot c" colspan="4">TOTAL TRANSFER</td><td class="gtot r" colspan="4"><span data-k="tf" data-z="1"></span></td><td class="nb" colspan="2"></td><td class="nb um-noprint"></td></tr>' +
-        '<tr><td class="nb" colspan="4"></td><td class="gtot c" colspan="4">TOTAL KESELURUHAN</td><td class="gtot r" colspan="4"><span data-k="grand" data-z="1"></span></td><td class="nb" colspan="2"></td><td class="nb um-noprint"></td></tr>' +
+        '<tr><td class="nb" colspan="4"></td><td class="gtot c" colspan="4" rowspan="3" style="vertical-align:middle">TOTAL UANG MASUK</td>' +
+        '<th class="ym" colspan="2">MINYAK</th><th class="gr" colspan="2">RUPA-RUPA</th><td class="wb" colspan="2" rowspan="3"></td><td class="nb um-noprint"></td></tr>' +
+        '<tr><td class="nb" colspan="4"></td><th class="ym">CASH</th><th class="ym">TRANSFER</th><th class="gr">CASH</th><th class="gr">TRANSFER</th><td class="nb um-noprint"></td></tr>' +
+        '<tr><td class="nb" colspan="4"></td>' +
+        UM_COLS.map(c => '<td class="gtot r ' + umColCls(c) + '"><span data-k="all_' + c + '" data-z="1"></span></td>').join('') + '<td class="nb um-noprint"></td></tr>' +
+        '</tbody></table>';
+      h += '<div style="height:12px"></div><table>' + UM_COLGROUP + '<tbody>' +
+        '<tr><td class="nb" colspan="10"></td><td class="gtot c" colspan="2">TOTAL CASH</td><td class="gtot r"><span data-k="cash" data-z="1"></span></td>' +
+        '<td class="gtot r" rowspan="2" style="vertical-align:middle;font-size:1.05em"><span data-k="grand" data-z="1"></span></td><td class="nb um-noprint"></td></tr>' +
+        '<tr><td class="nb" colspan="10"></td><td class="gtot c" colspan="2">TOTAL TRANSFER</td><td class="gtot r"><span data-k="tf" data-z="1"></span></td><td class="nb um-noprint"></td></tr>' +
         '</tbody></table>';
 
-      h += '<div style="margin-top:22px;display:flex;gap:90px;justify-content:center;text-align:center;font-weight:700">' +
+      h += '<div style="margin-top:22px;text-align:center;font-weight:700">MENGETAHUI</div>';
+      h += '<div style="margin-top:14px;display:flex;gap:90px;justify-content:center;text-align:center;font-weight:700">' +
         ['ADMIN', 'SUPERVISOR', 'HEAD OFFICE', 'OWNER'].map(x => '<div style="min-width:170px">' + x + '<div style="height:55px"></div><div style="font-weight:400">(<span style="display:inline-block;width:150px"></span>)</div></div>').join('') + '</div>';
 
       document.getElementById('umPaper').innerHTML = h;
@@ -2567,6 +2580,8 @@
       const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
       const fillOf = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } });
       const NUMF = '#,##0';
+      const PC = 'F8CBAD', YM = 'FFFF99', GR = 'CDCFDC';   /* sama dengan Excel staf & tampilan layar */
+      const colBg = c => (c === 9 || c === 10 ? YM : c === 11 || c === 12 ? GR : undefined);
       const N = v => (v ? Number(v) : null);
 
       const put = (r, c, v, o) => {
@@ -2588,13 +2603,15 @@
 
       const section = title => {
         ws.mergeCells(r, 1, r, 3);
-        for (let c = 1; c <= 3; c++) put(r, c, c === 1 ? title : undefined, { bold: true, bg: 'D9E1F2' });
+        for (let c = 1; c <= 3; c++) put(r, c, c === 1 ? title : undefined, { bold: true });
         r++;
       };
       const header = (first, tag) => {
         const r0 = r;
-        const H = { bold: true, bg: 'E7E6E6', border: true, h: 'center', wrap: true };
-        for (let c = 1; c <= 14; c++) for (let k = 0; k < 3; k++) put(r0 + k, c, undefined, H);
+        for (let c = 1; c <= 14; c++) for (let k = 0; k < 3; k++) {
+          const bg = (k === 0 || c <= 8 || c >= 13) ? PC : colBg(c);
+          put(r0 + k, c, undefined, { bold: true, bg, border: true, h: 'center', wrap: true });
+        }
         const names = ['NO', first, 'NO FAKTUR', 'NAMA TOKO', 'ALAMAT', 'TGL FAKTUR', 'JT', tag];
         names.forEach((t, i) => { ws.mergeCells(r0, i + 1, r0 + 2, i + 1); ws.getCell(r0, i + 1).value = t; });
         ws.mergeCells(r0, 9, r0, 12); ws.getCell(r0, 9).value = 'PEMBAYARAN';
@@ -2615,18 +2632,18 @@
         put(r, 6, it.tgl, { ...B, h: 'center' });
         put(r, 7, it.jt || null, { ...B, h: 'center' });
         put(r, 8, N(it.tagihan), { ...B, h: 'right', num: true });
-        UM_COLS.forEach((c, k) => put(r, 9 + k, N(it[c]), { ...B, h: 'right', num: true }));
+        UM_COLS.forEach((c, k) => put(r, 9 + k, N(it[c]), { ...B, bg: colBg(9 + k), h: 'right', num: true }));
         put(r, 13, it.ket || null, B);
         put(r, 14, umTot(it) || null, { ...B, h: 'right', num: true, bold: true });
         r++;
       };
-      const totRow = (label, key, bg) => {
-        const o = { bold: true, bg, border: true };
+      const totRow = (label, key) => {
+        const o = { bold: true, bg: PC, border: true };
         ws.mergeCells(r, 5, r, 7);
         for (let c = 5; c <= 7; c++) put(r, c, c === 5 ? label : undefined, { ...o, h: 'center' });
         put(r, 8, M[key + '_tag'] || 0, { ...o, h: 'right', num: true });
-        UM_COLS.forEach((c, k) => put(r, 9 + k, M[key + '_' + c] || 0, { ...o, h: 'right', num: true }));
-        put(r, 13, null, o);
+        UM_COLS.forEach((c, k) => put(r, 9 + k, M[key + '_' + c] || 0, { ...o, bg: colBg(9 + k), h: 'right', num: true }));
+        put(r, 13, null, { bold: true, border: true });
         put(r, 14, M[key + '_tot'] || 0, { ...o, h: 'right', num: true });
         r++;
       };
@@ -2635,28 +2652,42 @@
       header('SALES', 'TAGIHAN');
       groups.forEach((g, n) => {
         g.idx.forEach((i, k) => dataRow(umItems[i], k + 1, k === 0 ? g.sales : ''));
-        totRow('TOTAL', 'g' + n, 'F2F2F2');
+        totRow('TOTAL', 'g' + n);
       });
-      totRow('UANG MASUK DARI PIUTANG', 'pt', 'FFF2CC');
+      totRow('UANG MASUK DARI PIUTANG', 'pt');
       r++;
       section('CASH DROPPING');
       header('DROPPING/SALES', 'NOMINAL FAKTUR');
       drop.forEach((i, k) => dataRow(umItems[i], k + 1, umItems[i].sales));
-      totRow('TOTAL', 'dt', 'F2F2F2');
-      totRow('UANG MASUK CASH', 'dt', 'FFF2CC');
+      totRow('TOTAL', 'dt');
+      totRow('UANG MASUK CASH', 'dt');
       r++;
 
-      const O = { bold: true, bg: 'FFF2CC', border: true };
-      ws.mergeCells(r, 5, r, 8);
-      for (let c = 5; c <= 8; c++) put(r, c, c === 5 ? 'TOTAL UANG MASUK' : undefined, { ...O, h: 'center' });
-      UM_COLS.forEach((c, k) => put(r, 9 + k, M['all_' + c] || 0, { ...O, h: 'right', num: true }));
-      r++;
-      [['TOTAL CASH', 'cash'], ['TOTAL TRANSFER', 'tf'], ['TOTAL KESELURUHAN', 'grand']].forEach(([lab, k]) => {
-        ws.mergeCells(r, 5, r, 8); ws.mergeCells(r, 9, r, 12);
-        for (let c = 5; c <= 8; c++) put(r, c, c === 5 ? lab : undefined, { ...O, h: 'center' });
-        for (let c = 9; c <= 12; c++) put(r, c, c === 9 ? (M[k] || 0) : undefined, { ...O, h: 'right', num: true });
+      /* Ringkasan bawah: sama dengan Excel staf */
+      const O = { bold: true, bg: PC, border: true };
+      ws.mergeCells(r, 5, r + 2, 8);
+      for (let k = 0; k < 3; k++) for (let c = 5; c <= 8; c++) put(r + k, c, k === 0 && c === 5 ? 'TOTAL UANG MASUK' : undefined, { ...O, h: 'center' });
+      ws.mergeCells(r, 9, r, 10); ws.mergeCells(r, 11, r, 12);
+      for (let c = 9; c <= 12; c++) put(r, c, c === 9 ? 'MINYAK' : c === 11 ? 'RUPA-RUPA' : undefined, { bold: true, bg: colBg(c), border: true, h: 'center' });
+      ['CASH', 'TRANSFER', 'CASH', 'TRANSFER'].forEach((t, k) => put(r + 1, 9 + k, t, { bold: true, bg: colBg(9 + k), border: true, h: 'center' }));
+      UM_COLS.forEach((c, k) => put(r + 2, 9 + k, M['all_' + c] || 0, { bold: true, bg: colBg(9 + k), border: true, h: 'right', num: true }));
+      ws.mergeCells(r, 13, r + 2, 14);
+      for (let k = 0; k < 3; k++) for (let c = 13; c <= 14; c++) put(r + k, c, undefined, { border: true });
+      r += 4;
+      ws.mergeCells(r, 14, r + 1, 14);
+      [['TOTAL CASH', 'cash'], ['TOTAL TRANSFER', 'tf']].forEach(([lab, k]) => {
+        ws.mergeCells(r, 11, r, 12);
+        put(r, 11, lab, { ...O, h: 'center' }); put(r, 12, undefined, O);
+        put(r, 13, M[k] || 0, { ...O, h: 'right', num: true });
+        put(r, 14, undefined, O);
         r++;
       });
+      ws.getCell(r - 2, 14).value = M.grand || 0;
+      ws.getCell(r - 2, 14).numFmt = NUMF;
+      ws.getCell(r - 2, 14).alignment = { horizontal: 'right', vertical: 'middle' };
+      r += 2;
+      ws.mergeCells(r, 3, r, 11);
+      put(r, 3, 'MENGETAHUI', { bold: true, h: 'center' });
       r += 2;
       [[3, 'ADMIN'], [5, 'SUPERVISOR'], [8, 'HEAD OFFICE'], [11, 'OWNER']].forEach(([c, t]) => {
         put(r, c, t, { bold: true, h: 'center' });
