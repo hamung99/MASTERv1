@@ -861,9 +861,6 @@
       </div>
 
       <div class="tab-content" id="tab-tagihan">
-        <div class="pb-bar um-noprint" id="tgSubBar" style="gap:6px">
-          <button type="button" class="um-btn active" id="tgSubA">📝 Daftar Aktif</button>
-        </div>
         <div class="pb-bar um-tools" id="tgBar">
           <label>Tanggal tagihan <input type="date" id="tgDate" class="um-date"></label>
           <button type="button" class="pb-btn um-send" id="tgToUm" title="Kirim faktur yang dicentang ke halaman Uang Masuk">💰 Kirim ke Uang Masuk (<span id="tgPickN">0</span>)</button>
@@ -886,6 +883,7 @@
         <div class="um-scroll" id="tgScroll"><div class="um-paper" id="tgPaper"></div></div>
         <div id="tgPrinted" class="um-noprint" style="display:none">
           <div class="pb-bar" style="gap:8px">
+            <button type="button" class="um-btn" id="tgSubA">📝 Daftar Aktif</button>
             <select id="tgpSel" style="padding:5px;min-width:260px"></select>
             <button type="button" class="pb-btn" id="tgpPrint" title="Cetak ulang dan otomatis mengunduh file Excel-nya">🖨 Cetak Ulang</button>
             <button type="button" class="pb-btn danger" id="tgpDel">Hapus</button>
