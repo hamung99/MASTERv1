@@ -12,28 +12,35 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
   <title>Tagihan &amp; Uang Masuk</title>
   <script>
-  /* Library Excel (SheetJS & ExcelJS): diambil dari CDN sekali, lalu disimpan di Cache Storage perangkat
-     supaya Upload / Simpan Excel / Cetak tetap jalan saat offline. Versi dipatok, jadi cache-first aman. */
+  /* Library Excel (SheetJS & ExcelJS). Urutan: (1) pakai salinan di Cache Storage bila ada,
+     (2) bila tidak ada / rusak, muat dari CDN lewat tag <script> biasa (cara lama, paling andal),
+     (3) setelah termuat, simpan salinannya ke Cache Storage agar berikutnya jalan offline. */
   (function () {
     var LIBS = [
       ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'XLSX'],
       ['https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'ExcelJS']
     ], CN = 'pj-libs-v1', hasC = 'caches' in window;
     function inject(t) { var s = document.createElement('script'); s.text = t; document.head.appendChild(s); }
+    function tag(url) {
+      return new Promise(function (res) {
+        var s = document.createElement('script'); s.src = url;
+        s.onload = function () { res(true); }; s.onerror = function () { res(false); };
+        document.head.appendChild(s);
+      });
+    }
+    function saveCopy(url) {
+      if (!hasC) return;
+      fetch(url).then(function (r) { if (r.ok) return caches.open(CN).then(function (c) { return c.put(url, r); }); }).catch(function () {});
+    }
     function load(l) {
       if (window[l[1]]) return Promise.resolve();
-      var fromCache = hasC ? caches.open(CN).then(function (c) { return c.match(l[0]); })
+      var getC = hasC ? caches.open(CN).then(function (c) { return c.match(l[0]); })
         .then(function (r) { return r ? r.text() : null; }).catch(function () { return null; }) : Promise.resolve(null);
-      return fromCache.then(function (t) {
-        if (t) { inject(t); return; }
-        return fetch(l[0]).then(function (r) {
-          if (!r.ok) throw new Error(r.status);
-          var cp = r.clone();
-          return r.text().then(function (txt) {
-            inject(txt);
-            if (hasC) caches.open(CN).then(function (c) { return c.put(l[0], cp); }).catch(function () {});
-          });
-        });
+      return getC.then(function (t) {
+        if (t) { try { inject(t); } catch (e) {} }
+        if (window[l[1]]) return;
+        if (t && hasC) caches.open(CN).then(function (c) { return c.delete(l[0]); }).catch(function () {});   /* salinan rusak: buang */
+        return tag(l[0]).then(function (ok) { if (ok) saveCopy(l[0]); else console.warn('Library gagal dimuat:', l[1]); });
       }).catch(function (e) { console.warn('Library gagal dimuat:', l[1], e); });
     }
     window.libsReady = Promise.all(LIBS.map(load));
