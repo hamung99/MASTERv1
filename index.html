@@ -1778,6 +1778,16 @@
           (r['Kd Customer'] || '').toLowerCase().includes(q));
       }
 
+      /* Filter Tempo: urut berdasarkan Tgl Tempo (terlama/jatuh tempo hari ini di atas, belum jatuh tempo di bawah).
+         Sort stabil, jadi baris satu faktur tetap berdekatan. */
+      if (key === 'lengkap' && (document.getElementById('payFilter')?.value || '') === 'TEMPO') {
+        base = base.slice().sort((a, b) => {
+          const x = sortKey(tglTempoOf(a)), y = sortKey(tglTempoOf(b));
+          if (x !== y) return x < y ? -1 : 1;
+          return fkey(a).localeCompare(fkey(b));
+        });
+      }
+
       st.filtered = base;   // referensi, tanpa salinan
       st.dirty = false;
       if (key === 'batal') return;
