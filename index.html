@@ -723,7 +723,6 @@
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
         <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
-        <button type="button" class="um-btn" id="pgTabBtn">📖 Panduan</button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
       </div>
       
@@ -2492,7 +2491,7 @@
         const act = bs.find(b => b.classList.contains('active'));
         sel.classList.toggle('is-on', !!act);
         if (act) sel.value = act.dataset.tab;
-        else if (document.getElementById('pgTabBtn').classList.contains('active') || document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
+        else if (document.getElementById('tab-panduan').classList.contains('active') || document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
           sel.insertAdjacentHTML('beforeend', '<option value="__um" hidden disabled>Pilih tampilan…</option>');
           sel.value = '__um';
         }
@@ -3873,10 +3872,10 @@
     (window.libsReady || Promise.resolve()).then(loadBatal).then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(ibLoad).then(ctLoad).then(loadPJ);
   </script>
 <script>
-/* ===== Tab Panduan: bisa dibuka dari tab maupun dari Menu (juga saat data masih kosong) ===== */
+/* ===== Panduan: dibuka lewat Menu → Panduan Alur Kerja (juga saat data masih kosong) ===== */
 (function () {
-  var btn = document.getElementById('pgTabBtn'), pane = document.getElementById('tab-panduan');
-  if (!btn || !pane) return;
+  var pane = document.getElementById('tab-panduan');
+  if (!pane) return;
   var main = document.getElementById('mainContent'), welcome = document.getElementById('welcome'), tabsEl = document.getElementById('tabs');
   function hasData() { return !!tabsEl && getComputedStyle(tabsEl).display !== 'none'; }
   function show() {
@@ -3884,12 +3883,11 @@
     document.querySelectorAll('.tab-content').forEach(function (c) { c.classList.remove('active'); });
     ['umTabBtn', 'ttTabBtn', 'tgTabBtn', 'tgTabBtnC'].forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.remove('active'); });
     if (!hasData() && main) { main.style.display = 'block'; if (welcome) welcome.style.display = 'none'; }  /* data kosong: tampilkan panduan saja */
-    btn.classList.add('active'); pane.classList.add('active');
+    pane.classList.add('active');
     try { currentTab = 'panduan'; } catch (e) {}
     var gs = document.getElementById('globalSearch'); if (gs) gs.value = '';
     window.scrollTo(0, 0);
   }
-  btn.addEventListener('click', show);
   var mb = document.getElementById('pgMenuBtn');
   if (mb) mb.addEventListener('click', function () {
     var dd = document.getElementById('dropdown'); if (dd) dd.classList.remove('open');
@@ -3899,9 +3897,6 @@
     if (hasData()) { var t = document.querySelector('.tab[data-tab="lengkap"]'); if (t) t.click(); }
     else { pane.classList.remove('active'); if (main) main.style.display = 'none'; if (welcome) welcome.style.display = 'block'; }
   });
-  /* bila tab lain dibuka (pane kehilangan 'active'), tombol Panduan ikut non-aktif */
-  new MutationObserver(function () { if (!pane.classList.contains('active')) btn.classList.remove('active'); })
-    .observe(pane, { attributes: true, attributeFilter: ['class'] });
   function all(open) { pane.querySelectorAll('details').forEach(function (d) { d.open = open; }); }
   document.getElementById('pgOpenAll').addEventListener('click', function () { all(true); });
   document.getElementById('pgCloseAll').addEventListener('click', function () { all(false); });
