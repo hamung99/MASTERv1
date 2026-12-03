@@ -833,6 +833,7 @@
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
           <button type="button" class="pb-btn" id="umFill" title="Isi otomatis pembayaran penuh (Cash) + keterangan LUNAS untuk faktur yang pembayarannya masih kosong">✔ Isi Otomatis</button>
           <div class="um-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
+            <button type="button" class="pb-btn um-send" id="umSendCompact" title="Kirim data Uang Masuk ke COMPACT (tab UM-MASTER)">📤 Kirim ke COMPACT</button>
             <button type="button" class="pb-btn" id="umExcel" title="Hanya menyimpan laporan ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn" id="umPrint" title="Cetak laporan dan otomatis mengunduh file Excel-nya">🖨 Cetak</button>
             <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
@@ -2716,6 +2717,38 @@
       try { p = umExportExcel(auto); } finally { umItems = sI; umMeta = sM; }
       return p;
     }
+
+    /* ===== Kirim data Uang Masuk ke COMPACT (tab UM-MASTER) ===== */
+    const CP_ORIGIN = 'https://datacentergm.github.io';
+    const CP_URL = CP_ORIGIN + '/COMPACT/#ummaster';
+    let cpWin = null, cpTimer = null, cpPayload = null;
+    function cpStop() { if (cpTimer) { clearInterval(cpTimer); cpTimer = null; } }
+    function cpPost() {
+      try { if (cpWin && !cpWin.closed && cpPayload) cpWin.postMessage(cpPayload, CP_ORIGIN); } catch (e) {}
+    }
+    window.addEventListener('message', e => {
+      if (e.origin !== CP_ORIGIN || !e.data) return;
+      if (e.data.type === 'COMPACT_READY') cpPost();
+      if (e.data.type === 'MASTER_UM_ACK') {
+        cpStop(); cpPayload = null;
+        pbToast('✔ ' + (e.data.count || 0) + ' faktur Uang Masuk terkirim ke COMPACT');
+      }
+    });
+    document.getElementById('umSendCompact').addEventListener('click', () => {
+      if (!umItems.length) { pbToast('Belum ada data di Uang Masuk'); return; }
+      cpPayload = {
+        type: 'MASTER_UM', v: 1, sentAt: new Date().toISOString(),
+        meta: umMeta, items: JSON.parse(JSON.stringify(umItems))
+      };
+      cpWin = window.open(CP_URL, 'compact_um');
+      if (!cpWin) { pbToast('Pop-up diblokir browser. Izinkan pop-up lalu klik lagi.'); return; }
+      cpStop();
+      let n = 0;
+      cpTimer = setInterval(() => {   /* kirim berulang sampai COMPACT membalas ACK (maks ±30 detik) */
+        if (++n > 60 || !cpWin || cpWin.closed) { cpStop(); if (cpPayload) pbToast('Gagal terkirim. Pastikan COMPACT terbuka lalu coba lagi.'); cpPayload = null; return; }
+        cpPost();
+      }, 500);
+    });
 
     document.getElementById('umClear').addEventListener('click', async () => {
       if (!umItems.length) return;
