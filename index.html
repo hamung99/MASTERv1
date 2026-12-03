@@ -557,7 +557,9 @@
     #tgPaper { min-width:1000px; }
     #tgPaper .tg-sheet { margin-bottom:34px; }
     #tgPaper tr.tg-row td { height:40px; vertical-align:middle; }   /* baris lebih tinggi: ruang menulis CASH/TRANSFER pakai pulpen */
-    #tgPaper .tg-meta { font-weight:700; font-size:11pt; line-height:1.5; margin-bottom:4px; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:48px; }
+    #tgPaper .tg-meta { font-weight:700; font-size:11pt; line-height:1.5; margin-bottom:4px; }
+    #tgPaper table.tg-mt { margin:0; border:0; }
+    #tgPaper table.tg-mt td { border:0 !important; background:none !important; padding:0; white-space:nowrap; font-weight:700; vertical-align:baseline; }
     #tgPaper .tg-meta span { display:inline-block; min-width:150px; }
     #tgPaper .tg-ttl { font-size:14pt; font-weight:700; margin-bottom:6px; word-spacing:0.35em; }
     #tgPaper .tg-fill { color:#1b5e20 !important; font-weight:700; font-size:.72rem !important; border:1px solid #a5d6a7 !important; border-radius:4px; padding:0 4px !important; margin-right:2px; background:#f1f8e9 !important; }
@@ -3232,7 +3234,8 @@
       }
       groups.forEach((g, n) => {
         h += '<div class="tg-sheet"><div class="tg-ttl">DAFTAR TAGIHAN HARIAN - ' + tgKindName() + '</div>' +
-          '<div class="tg-meta"><div><span>SALESMAN/DROPING</span>: ' + umEsc(g.sales) + ' / <input type="text" class="tg-drop" data-s="' + umEsc(g.sales) + '" value="' + umEsc(g.drop) + '" placeholder="isi nama Dropping" maxlength="40" autocomplete="off" title="Ketik nama Dropping (bisa diedit)"></div><div><span>TANGGAL</span>: ' + umFmtDate(d) + '</div></div>';
+          '<div class="tg-meta"><table class="tg-mt">' + TG_COLGROUP + '<tbody><tr><td colspan="7"><span>SALESMAN/DROPING</span>: ' + umEsc(g.sales) + ' / <input type="text" class="tg-drop" data-s="' + umEsc(g.sales) + '" value="' + umEsc(g.drop) + '" placeholder="isi nama Dropping" maxlength="40" autocomplete="off" title="Ketik nama Dropping (bisa diedit)"></td>' +
+          '<td colspan="5"><span>TANGGAL</span>: ' + umFmtDate(d) + '</td></tr></tbody></table></div>';
         h += '<table>' + TG_COLGROUP + '<thead>' +
           '<tr><th rowspan="2">NO</th><th rowspan="2">NO FAKTUR</th><th rowspan="2">NAMA OUTLET</th><th rowspan="2">ALAMAT</th><th rowspan="2">TGL FAKTUR</th><th rowspan="2">TGL TEMPO</th><th rowspan="2">TAGIHAN</th><th colspan="2">PEMBAYARAN</th><th rowspan="2">KET</th><th rowspan="2">CATATAN</th>' +
           '<th rowspan="2" class="um-noprint"><input type="checkbox" class="tg-pick-all" data-g="' + n + '" title="Centang semua di lembar ini"></th></tr>' +
