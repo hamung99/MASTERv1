@@ -470,7 +470,7 @@
     .um-btn.active { background:#1b5e20; color:#fff; }
     :root[data-theme="dark"] .um-btn { background:#161b22; color:#e6edf3; border-color:#1f4e8c; }
     :root[data-theme="dark"] .um-btn.active { background:#1f4e8c; color:#fff; }
-    @media (max-width: 768px) { .um-btn { width:100%; margin-top:.35rem; } }
+    @media (max-width: 768px) { .um-btn { width:100%; margin-top:.35rem; } .tabs { width:100%; } .tabs .um-btn { width:calc(50% - .2rem); margin-top:0; } }
     .tabs { align-items:center; gap:.4rem; }
     .um-btn { padding-left:.6rem; padding-right:.6rem; }
     @media (min-width: 769px) { .tab-sel { width:128px !important; min-width:0 !important; padding-left:.6rem !important; padding-right:1.5rem !important; text-overflow:ellipsis; } }
@@ -586,7 +586,8 @@
     }
 
     /* === Tab -> Dropdown === */
-    .tabs .tab { display: none; }
+    .tabs .tab { display: inline-flex; }
+    .tab-sel { display: none !important; }   /* dropdown "Pilih tampilan" diganti tombol tab */
     .tab-sel {
       padding: 0.4rem 2rem 0.4rem 0.8rem; border: 1px solid #1b5e20; border-radius: 6px;
       font-size: 0.88rem; font-weight: 600; color: #fff; cursor: pointer; outline: none; min-width: 230px;
@@ -704,13 +705,13 @@
     <div class="top-controls">
       <div class="tabs" id="tabs">
         <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
+        <button type="button" class="tab um-btn active" data-tab="lengkap">Data Penjualan</button>
         <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
         <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
         <button type="button" class="um-btn" id="pgTabBtn">📖 Panduan</button>
-        <button class="tab active" data-tab="lengkap">Data Penjualan</button>
-        <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
+        <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
       </div>
       
       <div class="right-controls">
