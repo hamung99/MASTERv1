@@ -11,8 +11,34 @@
   <meta name="apple-mobile-web-app-title" content="Tagihan &amp; Uang Masuk">
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
   <title>Tagihan &amp; Uang Masuk</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script>
+  /* Library Excel (SheetJS & ExcelJS): diambil dari CDN sekali, lalu disimpan di Cache Storage perangkat
+     supaya Upload / Simpan Excel / Cetak tetap jalan saat offline. Versi dipatok, jadi cache-first aman. */
+  (function () {
+    var LIBS = [
+      ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'XLSX'],
+      ['https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'ExcelJS']
+    ], CN = 'pj-libs-v1', hasC = 'caches' in window;
+    function inject(t) { var s = document.createElement('script'); s.text = t; document.head.appendChild(s); }
+    function load(l) {
+      if (window[l[1]]) return Promise.resolve();
+      var fromCache = hasC ? caches.open(CN).then(function (c) { return c.match(l[0]); })
+        .then(function (r) { return r ? r.text() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+      return fromCache.then(function (t) {
+        if (t) { inject(t); return; }
+        return fetch(l[0]).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          var cp = r.clone();
+          return r.text().then(function (txt) {
+            inject(txt);
+            if (hasC) caches.open(CN).then(function (c) { return c.put(l[0], cp); }).catch(function () {});
+          });
+        });
+      }).catch(function (e) { console.warn('Library gagal dimuat:', l[1], e); });
+    }
+    window.libsReady = Promise.all(LIBS.map(load));
+  })();
+  </script>
   <style>
     :root {
       --primary: #1b5e20;
@@ -712,6 +738,10 @@
               <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
             </div>
             <div class="dropdown-section">
+              <h4>Bantuan</h4>
+              <button class="btn-sm" type="button" id="pgMenuBtn">📖 Panduan Alur Kerja</button>
+            </div>
+            <div class="dropdown-section">
               <h4>Backup</h4>
               <button class="btn-sm" type="button" onclick="window.LaporanBackup&&LaporanBackup.open()">☁️ Backup / Sync Data</button>
               <button class="btn-sm" type="button" id="installBtn" style="display:none;margin-top:.4rem">📲 Pasang Aplikasi di Perangkat Ini</button>
@@ -860,6 +890,7 @@
             <div class="pg-tools">
               <button type="button" class="pb-btn" id="pgOpenAll">Buka semua</button>
               <button type="button" class="pb-btn" id="pgCloseAll">Tutup semua</button>
+              <button type="button" class="pb-btn" id="pgClose">✕ Tutup panduan</button>
             </div>
           </div>
           <p class="pg-lead">Urutan kerja harian dari awal sampai akhir. Klik judul langkah untuk membuka atau menutup.</p>
@@ -3215,6 +3246,10 @@
       else if (p === 0 && k === 'LUNAS') it.ket = '';
     }
     document.getElementById('tgFillAll').addEventListener('click', async () => {
+      const elig = it => (it.tab === 'T' ? 'T' : 'D') === tgKind && !umSet.has(it.fk) && umNum(it.pc) + umNum(it.pt) === 0 && umNum(it.tagihan) > 0;
+      const cnt = tgItems.filter(elig).length;
+      if (!cnt) { pbToast('Tidak ada baris kosong'); return; }
+      if (!confirm('Isi CASH = TAGIHAN (bayar penuh) untuk ' + cnt + ' faktur Tagihan ' + tgKindName() + ' yang pembayarannya masih kosong?\n\nFaktur yang kurang bayar harus diubah manual setelahnya.\nBisa dikosongkan lagi lewat tombol "Kosongkan Pembayaran".')) return;
       let n = 0;
       tgItems.forEach(it => {
         if ((it.tab === 'T' ? 'T' : 'D') !== tgKind || umSet.has(it.fk)) return;
@@ -3812,20 +3847,34 @@
     });
     tgpCount();
 
-    loadBatal().then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(ibLoad).then(ctLoad).then(loadPJ);
+    (window.libsReady || Promise.resolve()).then(loadBatal).then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(ibLoad).then(ctLoad).then(loadPJ);
   </script>
 <script>
-/* ===== Tab Panduan: tampilkan panduan; tombol tab lain otomatis menutupnya ===== */
+/* ===== Tab Panduan: bisa dibuka dari tab maupun dari Menu (juga saat data masih kosong) ===== */
 (function () {
   var btn = document.getElementById('pgTabBtn'), pane = document.getElementById('tab-panduan');
   if (!btn || !pane) return;
-  btn.addEventListener('click', function () {
+  var main = document.getElementById('mainContent'), welcome = document.getElementById('welcome'), tabsEl = document.getElementById('tabs');
+  function hasData() { return !!tabsEl && getComputedStyle(tabsEl).display !== 'none'; }
+  function show() {
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
     document.querySelectorAll('.tab-content').forEach(function (c) { c.classList.remove('active'); });
     ['umTabBtn', 'ttTabBtn', 'tgTabBtn', 'tgTabBtnC'].forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.remove('active'); });
+    if (!hasData() && main) { main.style.display = 'block'; if (welcome) welcome.style.display = 'none'; }  /* data kosong: tampilkan panduan saja */
     btn.classList.add('active'); pane.classList.add('active');
     try { currentTab = 'panduan'; } catch (e) {}
     var gs = document.getElementById('globalSearch'); if (gs) gs.value = '';
+    window.scrollTo(0, 0);
+  }
+  btn.addEventListener('click', show);
+  var mb = document.getElementById('pgMenuBtn');
+  if (mb) mb.addEventListener('click', function () {
+    var dd = document.getElementById('dropdown'); if (dd) dd.classList.remove('open');
+    show();
+  });
+  document.getElementById('pgClose').addEventListener('click', function () {
+    if (hasData()) { var t = document.querySelector('.tab[data-tab="lengkap"]'); if (t) t.click(); }
+    else { pane.classList.remove('active'); if (main) main.style.display = 'none'; if (welcome) welcome.style.display = 'block'; }
   });
   /* bila tab lain dibuka (pane kehilangan 'active'), tombol Panduan ikut non-aktif */
   new MutationObserver(function () { if (!pane.classList.contains('active')) btn.classList.remove('active'); })
