@@ -1778,12 +1778,18 @@
           (r['Kd Customer'] || '').toLowerCase().includes(q));
       }
 
-      /* Filter Tempo: urut berdasarkan Tgl Tempo (terlama/jatuh tempo hari ini di atas, belum jatuh tempo di bawah).
+      /* Filter Tempo: jatuh tempo hari ini paling atas, lalu kemarin, dst. makin ke bawah makin lama menunggak;
+         yang belum jatuh tempo (setelah hari ini) ditaruh paling bawah, terdekat dulu.
          Sort stabil, jadi baris satu faktur tetap berdekatan. */
       if (key === 'lengkap' && (document.getElementById('payFilter')?.value || '') === 'TEMPO') {
+        const n = new Date();
+        const todayK = String(n.getFullYear()) + String(n.getMonth() + 1).padStart(2, '0') + String(n.getDate()).padStart(2, '0');
         base = base.slice().sort((a, b) => {
           const x = sortKey(tglTempoOf(a)), y = sortKey(tglTempoOf(b));
-          if (x !== y) return x < y ? -1 : 1;
+          const fx = x > todayK, fy = y > todayK;      // true = belum jatuh tempo
+          if (fx !== fy) return fx ? 1 : -1;           // yang sudah jatuh tempo/hari ini di atas
+          if (x !== y) return fx ? (x < y ? -1 : 1)    // belum jatuh tempo: terdekat dulu
+                              : (x > y ? -1 : 1);      // jatuh tempo: hari ini, kemarin, dst.
           return fkey(a).localeCompare(fkey(b));
         });
       }
