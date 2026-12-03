@@ -557,9 +557,9 @@
     #tgPaper { min-width:1000px; }
     #tgPaper .tg-sheet { margin-bottom:34px; }
     #tgPaper tr.tg-row td { height:40px; vertical-align:middle; }   /* baris lebih tinggi: ruang menulis CASH/TRANSFER pakai pulpen */
-    #tgPaper .tg-meta { font-weight:700; font-size:11pt; line-height:1.5; margin-bottom:4px; }
+    #tgPaper .tg-meta { font-weight:700; font-size:11pt; line-height:1.5; margin-bottom:4px; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:48px; }
     #tgPaper .tg-meta span { display:inline-block; min-width:150px; }
-    #tgPaper .tg-ttl { font-size:14pt; font-weight:700; margin-bottom:6px; }
+    #tgPaper .tg-ttl { font-size:14pt; font-weight:700; margin-bottom:6px; word-spacing:0.35em; }
     #tgPaper .tg-fill { color:#1b5e20 !important; font-weight:700; font-size:.72rem !important; border:1px solid #a5d6a7 !important; border-radius:4px; padding:0 4px !important; margin-right:2px; background:#f1f8e9 !important; }
     #tgPaper .tg-fill { color:#4b5563 !important; border-color:#cbd5e1 !important; background:#f3f4f6 !important; }
     #tgPaper .tg-fill:hover { background:#e5e7eb !important; color:#1f2937 !important; }
@@ -3730,7 +3730,7 @@
       '.ar-paper th,.ar-paper td{border:1px solid #000;padding:1px 4px;line-height:1.25;white-space:nowrap}' +
       '.ar-paper th{background:#E7E6E6;text-align:center}.ar-paper .c{text-align:center}.ar-paper .r{text-align:right}' +
       '.ar-paper .sub{background:#F2F2F2;font-weight:700}.ar-paper .sec{background:#D9E1F2;font-weight:700}.ar-paper .nb{border:none;background:#fff}' +
-      '.ar-paper .ttl{font-size:14pt;font-weight:700;margin-bottom:6px}.ar-paper .meta{font-weight:700;line-height:1.5;margin-bottom:4px}' +
+      '.ar-paper .ttl{font-size:14pt;font-weight:700;margin-bottom:6px;word-spacing:.35em}.ar-paper .meta{font-weight:700;line-height:1.5;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:48px}' +
       '.ar-paper .sheet{margin-bottom:30px;page-break-after:always}.ar-paper .sheet:last-child{page-break-after:auto}';
     const arMon = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
     const arDate = iso => { const d = new Date(iso + 'T00:00:00'); return HARI[d.getDay()] + ' ' + umFmtDate(d); };
