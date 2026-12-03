@@ -3081,6 +3081,18 @@
         q.onerror = () => no(q.error);
       });
     }
+    /* Tanggal tagihan otomatis = hari ini. Kalau diubah manual, hanya berlaku di hari itu; besoknya kembali ke hari ini. */
+    function tgRollDate() {
+      const t = umTodayISO();
+      if (!tgMeta.date || tgMeta._md !== t) { const ch = tgMeta.date !== t; tgMeta.date = t; return ch; }
+      return false;
+    }
+    function tgRollCheck() {
+      if (tgRollDate()) { tgAfterChange(); tgSave(); tgRender(); }
+    }
+    setInterval(tgRollCheck, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tgRollCheck(); });
+    window.addEventListener('focus', tgRollCheck);
     async function tgLoad() {
       try {
         const db = await tgOpen();
@@ -3091,7 +3103,7 @@
         db.close();
         if (v) { tgItems = Array.isArray(v.items) ? v.items : []; tgMeta = v.meta || { date: '' }; }
       } catch (e) { console.error('Gagal memuat Data Tagihan:', e); }
-      if (!tgMeta.date) tgMeta.date = umTodayISO();
+      tgRollDate();
       tgSnapBuild();
       tgAfterChange();
     }
@@ -3381,7 +3393,7 @@
       tgAfterChange(); tgUpdatePickN(); tgRender(); await tgSave(); renderTab('lengkap');
     });
     document.getElementById('tgDate').addEventListener('change', e => {
-      tgMeta.date = e.target.value || umTodayISO(); tgMeta._du = Date.now(); tgSave(); tgRender();
+      tgMeta.date = e.target.value || umTodayISO(); tgMeta._md = umTodayISO(); tgMeta._du = Date.now(); tgSave(); tgRender();
     });
     document.getElementById('tgClear').addEventListener('click', async () => {
       const n = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind).length;
