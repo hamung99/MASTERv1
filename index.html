@@ -863,7 +863,6 @@
       <div class="tab-content" id="tab-tagihan">
         <div class="pb-bar um-noprint" id="tgSubBar" style="gap:6px">
           <button type="button" class="um-btn active" id="tgSubA">📝 Daftar Aktif</button>
-          <button type="button" class="um-btn" id="tgSubP" title="Daftar tagihan yang pernah dicetak (tersimpan otomatis saat tombol Cetak ditekan)">🖨 Sudah Dicetak <span class="tab-n" id="tgSubPN"></span></button>
         </div>
         <div class="pb-bar um-tools" id="tgBar">
           <label>Tanggal tagihan <input type="date" id="tgDate" class="um-date"></label>
@@ -880,7 +879,7 @@
             </span>
             <button type="button" class="pb-btn" id="tgExcel" title="Hanya menyimpan Daftar Tagihan Harian ke file Excel (1 sheet per salesman), tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn danger" id="tgClear">Kosongkan</button>
-            <button type="button" class="pb-btn" id="tgArsip" title="Lihat / cetak ulang daftar tagihan tanggal sebelumnya">📚 Arsip</button>
+            <button type="button" class="um-btn" id="tgSubP" title="Daftar tagihan yang pernah dicetak (tersimpan otomatis saat tombol Cetak ditekan)">🖨 Sudah Dicetak <span class="tab-n" id="tgSubPN"></span></button>
           </div>
           <div class="pb-info" id="tgInfo"></div>
         </div>
@@ -3827,7 +3826,7 @@
         await arDel(it.key); arsipOpen(type);
       };
     }
-    document.getElementById('tgArsip').addEventListener('click', () => arsipOpen('tg'));
+    document.getElementById('tgArsip')?.addEventListener('click', () => arsipOpen('tg'));
     document.getElementById('umArsip').addEventListener('click', () => arsipOpen('um'));
 
     /* ===== SUB TAB "Sudah Dicetak": salinan daftar tagihan yang pernah dicetak (tersimpan otomatis saat tombol Cetak ditekan) ===== */
