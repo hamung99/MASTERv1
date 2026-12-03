@@ -1819,8 +1819,25 @@
       pf.value = b.dataset.pay;
       pf.dispatchEvent(new Event('change'));
     }));
+    /* Tempo -> filter bulan otomatis "Semua Bulan" (faktur bulan lalu bisa jatuh tempo bulan ini);
+       Cash -> otomatis bulan terkini. Tetap bisa diubah manual sesudahnya. "Semua" tidak mengubah filter bulan.
+       Dilewati bila filter tanggal sedang dipakai. */
+    function payAutoMonth(pay) {
+      if (dateFrom || dateTo) return;
+      let target = null;
+      if (pay === 'TEMPO') target = '';
+      else if (pay === 'CASH') {
+        const keys = [...new Set(allData.map(r => monthKey(r.Tanggal)).filter(Boolean))].sort();
+        if (keys.length) target = keys[keys.length - 1];
+      }
+      if (target === null || target === monthFilter) return;
+      monthFilter = target; monthSel.value = target;
+      populateSales();
+      invalidateAll();
+    }
     document.getElementById('payFilter').addEventListener('change', () => {
       paySync();
+      payAutoMonth(document.getElementById('payFilter').value);
       tabState.lengkap.page = 1;
       applyFilter('lengkap');
       if (currentTab === 'lengkap') renderTab('lengkap');
