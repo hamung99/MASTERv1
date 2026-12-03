@@ -644,6 +644,30 @@
     /* === Tinggi baris tabel Data Penjualan & Pelacak Batal ===
        Ubah angka .4rem di bawah: lebih kecil = lebih rapat (bawaan lama .2rem), lebih besar = lebih lega. */
     #table-lengkap td, #table-batal td { padding-top: .4rem; padding-bottom: .4rem; }
+  
+    /* ===== TAB PANDUAN ===== */
+    .pg-wrap { padding: 1rem 1.25rem 1.5rem; max-width: 900px; margin: 0 auto; color: var(--text); line-height: 1.55; font-size: .92rem; }
+    .pg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+    .pg-head h2 { font-size: 1.15rem; }
+    .pg-tools { display: flex; gap: .4rem; }
+    .pg-lead { color: var(--muted); margin: .35rem 0 .8rem; }
+    .pg-sec { border: 1px solid var(--border); border-radius: 8px; margin-bottom: .5rem; background: var(--card); }
+    .pg-sec > summary { cursor: pointer; padding: .6rem .85rem; font-weight: 600; list-style: none; }
+    .pg-sec > summary::-webkit-details-marker { display: none; }
+    .pg-sec > summary::before { content: '\25B8'; display: inline-block; width: 1rem; color: var(--muted); transition: transform .15s; }
+    .pg-sec[open] > summary::before { transform: rotate(90deg); }
+    .pg-sec[open] > summary { border-bottom: 1px solid var(--border); }
+    .pg-sec > :not(summary) { margin-left: .85rem; margin-right: .85rem; }
+    .pg-sec > summary + * { margin-top: .6rem; }
+    .pg-sec > :last-child { margin-bottom: .8rem; }
+    .pg-sec p { margin-bottom: .5rem; }
+    .pg-sec ol, .pg-sec ul { padding-left: 1.3rem; margin-bottom: .5rem; }
+    .pg-sec li { margin-bottom: .3rem; }
+    .pg-note { color: var(--muted); font-size: .85rem; }
+    .pg-tblwrap { overflow-x: auto; }
+    .pg-tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
+    .pg-tbl th, .pg-tbl td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    .pg-tbl th { background: rgba(127,127,127,.12); }
   </style>
 </head>
 <body>
@@ -658,6 +682,7 @@
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
         <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
+        <button type="button" class="um-btn" id="pgTabBtn">📖 Panduan</button>
         <button class="tab active" data-tab="lengkap">Data Penjualan</button>
         <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
       </div>
@@ -828,6 +853,179 @@
         </div>
       </div>
 
+      <div class="tab-content" id="tab-panduan">
+        <div class="pg-wrap">
+          <div class="pg-head">
+            <h2>📖 Panduan Alur Kerja Tagihan &amp; Uang Masuk</h2>
+            <div class="pg-tools">
+              <button type="button" class="pb-btn" id="pgOpenAll">Buka semua</button>
+              <button type="button" class="pb-btn" id="pgCloseAll">Tutup semua</button>
+            </div>
+          </div>
+          <p class="pg-lead">Urutan kerja harian dari awal sampai akhir. Klik judul langkah untuk membuka atau menutup.</p>
+
+          <details class="pg-sec" open>
+            <summary>Gambaran alur</summary>
+            <ol>
+              <li>Upload file Excel penjualan <b>(hanya bila data di aplikasi belum terbaru)</b></li>
+              <li>Periksa Data Penjualan dan batalkan faktur yang tidak berlaku</li>
+              <li>Centang faktur, lalu kirim ke Tagihan Tempo atau Tagihan Cash</li>
+              <li>Cetak daftar tagihan untuk salesman</li>
+              <li>Setelah salesman setor, isi pembayaran (Cash/Transfer)</li>
+              <li>Kirim ke Uang Masuk, lalu cetak laporan dan kirim ke COMPACT</li>
+              <li>Pantau faktur TITIP di Cek Titip</li>
+              <li>Backup data di akhir hari</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>1. Persiapan (sekali saja per perangkat)</summary>
+            <ul>
+              <li>Bila muncul tombol <b>📲 Pasang Aplikasi di Perangkat Ini</b> di Menu, pasang agar aplikasi bisa dibuka seperti aplikasi biasa dan tetap jalan saat offline. Di iPhone/iPad (Safari): ketuk tombol Bagikan, lalu pilih <b>Tambah ke Layar Utama</b>.</li>
+              <li>Bila layar menampilkan "Belum Ada Data" dan muncul kotak kode sinkron, masukkan <b>kode sync</b> dari atasan agar data dari perangkat lain ikut terambil. Kotak ini juga bisa dibuka lewat <b>Menu → ☁️ Backup / Sync Data</b>.</li>
+              <li>Data tersimpan di perangkat yang dipakai. Jangan memakai mode Incognito/Private untuk pekerjaan harian.</li>
+            </ul>
+          </details>
+
+          <details class="pg-sec">
+            <summary>2. Upload Data Penjualan (hanya bila diperlukan)</summary>
+            <p>Langkah ini <b>tidak wajib setiap hari</b>. Bila data di aplikasi sudah terbaru (lihat daftar di <b>Menu → Data Terupload</b> dan tanggal penjualan terakhir di tab Data Penjualan), lewati langkah ini dan langsung ke langkah 3. Upload file Excel baru hanya bila data belum terbaru.</p>
+            <ol>
+              <li>Klik <b>Menu</b> (pojok kanan atas) → <b>📂 Upload File Excel</b>.</li>
+              <li>Pilih satu atau beberapa file Excel (.xlsx / .xls). Boleh banyak file, misalnya satu file per bulan.</li>
+              <li>File harus punya kolom <b>Tanggal</b> dan <b>No. Faktur</b>. Kolom lain yang dipakai: Produk, Jumlah, Satuan, Harga Jual, Discount, Total, Harga Beli, Customer, Sales, Alamat, Pembayaran.</li>
+              <li>Bila muncul peringatan "baris yang sama persis dengan file lain", artinya rentang tanggal dua file tumpang tindih. Periksa dulu agar tidak ada data ganda.</li>
+              <li>Cek daftar file di <b>Menu → Data Terupload</b>. Tanda × di samping nama file menghapus data dari file itu saja.</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>3. Periksa Data Penjualan</summary>
+            <p>Tab <b>Data Penjualan</b> menampilkan semua baris penjualan. Gunakan filter di bagian atas:</p>
+            <ul>
+              <li><b>Semua Bulan</b> dan kotak tanggal untuk membatasi periode</li>
+              <li><b>Semua Sales</b> untuk memilih salesman</li>
+              <li><b>Semua / Cash / Tempo</b> untuk jenis pembayaran</li>
+              <li><b>Semua Produk / Minyak Fitri / Rupa-Rupa</b></li>
+              <li>Kotak <b>Cari</b> untuk produk, customer, atau nomor faktur</li>
+            </ul>
+            <p>Klik sebuah faktur untuk membuka rincian. Di sana Anda bisa menulis <b>catatan</b>, membatalkan item tertentu, atau membatalkan seluruh faktur (bisa dikembalikan lagi).</p>
+          </details>
+
+          <details class="pg-sec">
+            <summary>4. Pelacak Batal</summary>
+            <p>Tab <b>⚠ Pelacak Batal</b> membantu menemukan faktur yang seharusnya dibatalkan.</p>
+            <ol>
+              <li>Pilih tampilan: <i>Faktur nol — belum dibatalkan</i>, <i>Faktur nol — sudah dibatalkan</i>, <i>Batal sebagian</i>, atau <i>Semua</i>.</li>
+              <li>Centang faktur, lalu klik <b>✖ Batalkan terpilih</b>. Faktur dicoret dan tidak ikut dihitung di tab mana pun.</li>
+              <li>Salah batal? Centang lagi lalu klik <b>↺ Kembalikan terpilih</b>.</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>5. Kirim faktur ke Tagihan</summary>
+            <ol>
+              <li>Di <b>Data Penjualan</b>, atur filter (misalnya satu salesman), lalu <b>centang faktur</b> yang akan ditagih.</li>
+              <li>Klik <b>📋 Kirim ke Tagihan Tempo</b> untuk faktur Tempo, atau <b>📋 Kirim ke Tagihan Cash</b> untuk faktur Cash. Angka di tombol menunjukkan jumlah faktur yang dicentang.</li>
+              <li>Faktur yang jenis pembayarannya tidak cocok dengan tombol yang diklik akan dilewati. Faktur Tempo hanya masuk ke Tagihan Tempo, begitu pula Cash.</li>
+              <li><b>Kosongkan centang</b> membatalkan semua centang.</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>6. Cetak Tagihan (Tempo / Cash)</summary>
+            <p>Buka tab <b>📋 Cetak Tagihan Tempo</b> atau <b>📋 Cetak Tagihan Cash</b>, pastikan sub-tab <b>📝 Daftar Aktif</b> terpilih.</p>
+            <ol>
+              <li>Isi <b>Tanggal tagihan</b>.</li>
+              <li>Periksa daftar. Faktur yang salah dihapus dengan tombol ✕ di barisnya.</li>
+              <li>Klik <b>🖨 Cetak ▾</b> lalu pilih <b>Landscape</b> (1 tabel per halaman) atau <b>Portrait hemat</b> (beberapa tabel per halaman).</li>
+              <li>Saat Cetak ditekan, file Excel ikut terunduh otomatis dan salinan daftar tersimpan di sub-tab <b>🖨 Sudah Dicetak</b>.</li>
+              <li>Tombol lain: <b>📥 Simpan Excel</b> (tanpa mencetak, 1 sheet per salesman) dan <b>📚 Arsip</b> (lihat atau cetak ulang tagihan tanggal sebelumnya).</li>
+              <li>Perlu cetak ulang? Buka <b>🖨 Sudah Dicetak</b>, pilih tanggalnya, klik <b>🖨 Cetak Ulang</b>.</li>
+            </ol>
+            <p class="pg-note">Pembuatan file Excel butuh internet. Bila offline, mencetak tetap jalan tetapi Excel tidak ikut tersimpan.</p>
+          </details>
+
+          <details class="pg-sec">
+            <summary>7. Isi pembayaran setelah salesman setor</summary>
+            <p>Kembali ke tab Cetak Tagihan yang sama, lalu isi kolom pembayaran:</p>
+            <ul>
+              <li>Klik tombol <b>C</b> (Cash) atau <b>T</b> (Transfer) di baris faktur untuk bayar penuh, atau ketik angkanya di kolom <b>CASH</b> dan <b>TRANSFER</b>.</li>
+              <li><b>✔ Bayar Penuh Semua (Cash)</b> mengisi CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong. Faktur yang kurang bayar diubah manual.</li>
+              <li>Keterangan terisi otomatis: bayar <b>penuh = LUNAS</b>, bayar <b>kurang dari tagihan = TITIP</b>. Catatan yang Anda tulis sendiri tidak ditimpa.</li>
+              <li><b>↺ Kosongkan Pembayaran</b> mengosongkan kolom CASH dan TRANSFER pada faktur yang belum dikirim ke Uang Masuk.</li>
+            </ul>
+            <p>Setelah angka benar, <b>centang faktur</b> lalu klik <b>💰 Kirim ke Uang Masuk</b>.</p>
+          </details>
+
+          <details class="pg-sec">
+            <summary>8. Laporan Uang Masuk</summary>
+            <ol>
+              <li>Buka tab <b>💰 Uang Masuk</b> dan isi <b>Tanggal laporan</b>.</li>
+              <li>Klik <b>✔ Isi Otomatis</b> bila ada faktur yang pembayarannya masih kosong (diisi bayar penuh Cash dengan keterangan LUNAS).</li>
+              <li>Periksa dan koreksi angka atau keterangan langsung di tabel. Tombol ⇄ memindahkan faktur antara Cash dan Tempo, tombol ✕ menghapusnya dari laporan.</li>
+              <li>Klik <b>🖨 Cetak</b> untuk mencetak (Excel ikut terunduh), atau <b>📥 Simpan Excel</b> untuk menyimpan saja.</li>
+              <li>Klik <b>📤 Kirim ke COMPACT</b> agar data masuk ke tab UM-MASTER di aplikasi COMPACT. Pertama kali akan diminta <b>Kode Sinkron COMPACT</b> (samakan dengan kode di aplikasi COMPACT), cukup diisi sekali per perangkat. Butuh internet.</li>
+              <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang.</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>9. Cek Titip</summary>
+            <p>Tab <b>📌 Cek Titip</b> mencatat faktur yang bayarannya kurang.</p>
+            <ul>
+              <li>Faktur yang keterangannya <b>TITIP</b> di Uang Masuk masuk ke sini otomatis. Datanya tetap ada walau laporan Uang Masuk dikosongkan.</li>
+              <li>Bila titipan sudah dilunasi, centang fakturnya lalu klik <b>✔ Tandai Lunas</b>. Salah tandai? Klik <b>↺ Kembalikan</b>.</li>
+              <li>Pilihan tampilan: <i>Belum lunas</i>, <i>Sudah lunas</i>, <i>Semua</i>. Kotak cari bisa dipakai untuk toko, faktur, atau sales.</li>
+              <li><b>📥 Simpan Excel</b> membuat rekap titipan.</li>
+              <li>Bila keterangan sebuah faktur di Uang Masuk diubah menjadi bukan TITIP, faktur itu otomatis hilang dari Cek Titip.</li>
+            </ul>
+          </details>
+
+          <details class="pg-sec">
+            <summary>10. Ubah Harga Beli (hanya bila diperlukan)</summary>
+            <p>Di <b>Menu → ✏️ Menu Rubah Harga Beli</b>: pilih rentang tanggal (boleh satu hari), pilih produk, isi harga beli baru, lalu klik <b>Ubah Harga Beli Produk</b>. File Excel asli tidak berubah. Perubahan bisa dibatalkan lewat tombol <b>↺ Batalkan</b> pada daftar perubahan.</p>
+          </details>
+
+          <details class="pg-sec">
+            <summary>11. Akhir hari</summary>
+            <ol>
+              <li>Pastikan Tagihan sudah dicetak, Uang Masuk sudah dicetak dan terkirim ke COMPACT.</li>
+              <li>Buka <b>Menu → ☁️ Backup / Sync Data</b> dan lakukan backup.</li>
+              <li>Tombol <b>Kosongkan</b> dan <b>Hapus</b> meminta konfirmasi dan <b>tidak bisa dibatalkan</b>. Pakai hanya bila yakin. Data penjualan tidak ikut terhapus saat Anda mengosongkan Tagihan atau Uang Masuk.</li>
+            </ol>
+          </details>
+
+          <details class="pg-sec">
+            <summary>Aturan penting</summary>
+            <ul>
+              <li>Selalu <b>centang dulu</b> sebelum menekan tombol Kirim.</li>
+              <li>Faktur yang sudah dikirim ke Uang Masuk tidak bisa dikirim dua kali, dan pembayarannya tidak ikut berubah saat Anda menekan Kosongkan Pembayaran.</li>
+              <li>Jangan menghapus bulan atau file di Menu tanpa persetujuan atasan. Pembatalan faktur dan perubahan harga beli tetap tersimpan walau data dihapus.</li>
+              <li>Data tersimpan di perangkat masing-masing. Lakukan backup rutin dan jangan menghapus data browser.</li>
+            </ul>
+          </details>
+
+          <details class="pg-sec">
+            <summary>Masalah umum</summary>
+            <div class="pg-tblwrap">
+              <table class="pg-tbl">
+                <thead><tr><th>Masalah</th><th>Penyebab / Solusi</th></tr></thead>
+                <tbody>
+                  <tr><td>Layar "Tunggu Sebentar.. Ambil Data Server" lama</td><td>Aplikasi sedang mengecek data di server. Tunggu sebentar. Bila tetap kosong, muncul petunjuk upload atau kotak kode sync.</td></tr>
+                  <tr><td>"Belum Ada Data"</td><td>Upload file Excel lewat Menu, atau masukkan kode sync.</td></tr>
+                  <tr><td>"Library Excel belum termuat (perlu internet)"</td><td>Sambungkan internet, lalu ulangi.</td></tr>
+                  <tr><td>File ditolak: kolom "Tanggal" tidak ditemukan</td><td>Pastikan file Excel punya kolom Tanggal dan No. Faktur, lalu upload ulang.</td></tr>
+                  <tr><td>Data Penjualan "rusak"</td><td>Upload ulang file Excel lewat Menu → Upload File Excel.</td></tr>
+                  <tr><td>Muncul banner "Versi baru tersedia"</td><td>Klik <b>Muat ulang</b>.</td></tr>
+                  <tr><td>Tombol di Tagihan tidak berfungsi</td><td>Pastikan sub-tab <b>Daftar Aktif</b> yang terbuka, bukan Sudah Dicetak.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+
       <div class="tab-content" id="tab-uangmasuk">
         <div class="pb-bar um-tools">
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
@@ -985,7 +1183,7 @@
     globalSearch.addEventListener('input', () => {
       clearTimeout(_qT);
       _qT = setTimeout(() => {
-        const st = tabState[currentTab];
+        const st = tabState[currentTab]; if (!st) return;
         st.search = globalSearch.value.trim().toLowerCase();
         st.page = 1;
         applyFilter(currentTab);
@@ -1575,7 +1773,7 @@
     });
 
     function renderTab(key) {
-      if (key === 'uangmasuk' || key === 'tagihan') return;
+      if (key === 'uangmasuk' || key === 'tagihan' || key === 'panduan') return;
       if (tabState[key].dirty) applyFilter(key);
       if (key === 'batal') { renderBatal(); return; }
       
@@ -2249,7 +2447,7 @@
         const act = bs.find(b => b.classList.contains('active'));
         sel.classList.toggle('is-on', !!act);
         if (act) sel.value = act.dataset.tab;
-        else if (document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
+        else if (document.getElementById('pgTabBtn').classList.contains('active') || document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
           sel.insertAdjacentHTML('beforeend', '<option value="__um" hidden disabled>Pilih tampilan…</option>');
           sel.value = '__um';
         }
@@ -3616,6 +3814,27 @@
 
     loadBatal().then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(ibLoad).then(ctLoad).then(loadPJ);
   </script>
+<script>
+/* ===== Tab Panduan: tampilkan panduan; tombol tab lain otomatis menutupnya ===== */
+(function () {
+  var btn = document.getElementById('pgTabBtn'), pane = document.getElementById('tab-panduan');
+  if (!btn || !pane) return;
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+    document.querySelectorAll('.tab-content').forEach(function (c) { c.classList.remove('active'); });
+    ['umTabBtn', 'ttTabBtn', 'tgTabBtn', 'tgTabBtnC'].forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.remove('active'); });
+    btn.classList.add('active'); pane.classList.add('active');
+    try { currentTab = 'panduan'; } catch (e) {}
+    var gs = document.getElementById('globalSearch'); if (gs) gs.value = '';
+  });
+  /* bila tab lain dibuka (pane kehilangan 'active'), tombol Panduan ikut non-aktif */
+  new MutationObserver(function () { if (!pane.classList.contains('active')) btn.classList.remove('active'); })
+    .observe(pane, { attributes: true, attributeFilter: ['class'] });
+  function all(open) { pane.querySelectorAll('details').forEach(function (d) { d.open = open; }); }
+  document.getElementById('pgOpenAll').addEventListener('click', function () { all(true); });
+  document.getElementById('pgCloseAll').addEventListener('click', function () { all(false); });
+})();
+</script>
 <script src="backup.js"></script>
 <script>
 /* ===== PWA: bisa dipasang (install), tetap jalan offline, update otomatis saat online ===== */
