@@ -702,6 +702,12 @@
     .pg-tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
     .pg-tbl th, .pg-tbl td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; vertical-align: top; }
     .pg-tbl th { background: rgba(127,127,127,.12); }
+  
+    /* ===== Nama Dropping di header Daftar Tagihan ===== */
+    #tgPaper .tg-drop { font: inherit; font-weight:700; text-transform:uppercase; color:#000; width:240px; max-width:60vw; border:0; border-bottom:1px dotted #000; background:transparent; padding:0 2px; outline:none; border-radius:0; }
+    #tgPaper .tg-drop:focus { border-bottom:1px solid #0d47a1; background:#fffde7; }
+    #tgPaper .tg-drop::placeholder { color:#9e9e9e; font-weight:400; text-transform:none; }
+    @media print { #tgPaper .tg-drop::placeholder { color:transparent; } #tgPaper .tg-drop:focus { background:transparent; } }
   </style>
 </head>
 <body>
@@ -3184,6 +3190,7 @@
         groups[gi.get(it.sales)].idx.push(i);
       });
       groups.forEach(g => g.idx.sort((a, b) => ((tgItems[a].jenis === 'M' ? 0 : 1) - (tgItems[b].jenis === 'M' ? 0 : 1)) || (a - b)));
+      groups.forEach(g => { const f = g.idx.map(i => tgItems[i].drop).find(x => x && String(x).trim()); g.drop = f ? String(f).trim() : ''; });   /* nama Dropping */
       return groups;
     }
     const TG_COLGROUP = '<colgroup><col style="width:30px"><col style="width:128px"><col style="width:175px"><col style="width:165px"><col style="width:86px"><col style="width:80px"><col style="width:115px"><col style="width:100px"><col style="width:100px"><col style="width:72px"><col style="width:105px"><col class="um-noprint" style="width:120px"></colgroup>';
@@ -3196,7 +3203,7 @@
       }
       groups.forEach((g, n) => {
         h += '<div class="tg-sheet"><div class="tg-ttl">DAFTAR TAGIHAN HARIAN - ' + tgKindName() + '</div>' +
-          '<div class="tg-meta"><div><span>SALESMAN/DROPING</span>: ' + umEsc(g.sales) + '</div><div><span>TANGGAL</span>: ' + umFmtDate(d) + '</div></div>';
+          '<div class="tg-meta"><div><span>SALESMAN/DROPING</span>: ' + umEsc(g.sales) + ' / <input type="text" class="tg-drop" data-s="' + umEsc(g.sales) + '" value="' + umEsc(g.drop) + '" placeholder="isi nama Dropping" maxlength="40" autocomplete="off" title="Ketik nama Dropping (bisa diedit)"></div><div><span>TANGGAL</span>: ' + umFmtDate(d) + '</div></div>';
         h += '<table>' + TG_COLGROUP + '<thead>' +
           '<tr><th rowspan="2">NO</th><th rowspan="2">NO FAKTUR</th><th rowspan="2">NAMA OUTLET</th><th rowspan="2">ALAMAT</th><th rowspan="2">TGL FAKTUR</th><th rowspan="2">TGL TEMPO</th><th rowspan="2">TAGIHAN</th><th colspan="2">PEMBAYARAN</th><th rowspan="2">KET</th><th rowspan="2">CATATAN</th>' +
           '<th rowspan="2" class="um-noprint"><input type="checkbox" class="tg-pick-all" data-g="' + n + '" title="Centang semua di lembar ini"></th></tr>' +
@@ -3290,6 +3297,13 @@
       });
     }
     const tgPaperEl = document.getElementById('tgPaper');
+    /* Nama Dropping: disimpan di setiap faktur milik salesman itu (ikut tercetak, tersimpan di arsip & Excel) */
+    tgPaperEl.addEventListener('input', e => {
+      const t = e.target; if (!t.classList || !t.classList.contains('tg-drop')) return;
+      const v = t.value.toUpperCase(), sales = t.dataset.s;
+      tgItems.forEach(it => { if ((it.tab === 'T' ? 'T' : 'D') === tgKind && it.sales === sales) it.drop = v; });
+      clearTimeout(tgPaperEl._td); tgPaperEl._td = setTimeout(tgSave, 400);
+    });
     tgPaperEl.addEventListener('input', e => {
       const t = e.target;
       if (!t.classList.contains('um-in')) return;
@@ -3396,7 +3410,7 @@
           if (o.date) cell.numFmt = 'dd/mm/yyyy';
           return cell;
         };
-        put(3, 1, 'SALESMAN/DROPING', { bold: true }); put(3, 8, ': ' + g.sales, { bold: true });
+        put(3, 1, 'SALESMAN/DROPING', { bold: true }); put(3, 8, ': ' + g.sales + ' / ' + (g.drop || '.........................'), { bold: true });
         put(4, 1, 'TANGGAL', { bold: true }); put(4, 8, ': ' + umFmtDate(d), { bold: true });
         const H = { bold: true, bg: 'E7E6E6', border: true, h: 'center' };
         for (let col = 1; col <= 11; col++) { put(5, col, undefined, H); put(6, col, undefined, H); }
@@ -3698,10 +3712,11 @@
       const groups = [], gi = new Map();
       rec.items.forEach(it => { if (!gi.has(it.sales)) { gi.set(it.sales, groups.length); groups.push({ sales: it.sales, items: [] }); } groups[gi.get(it.sales)].items.push(it); });
       groups.forEach(g => g.items.sort((a, b) => ((a.jenis === 'M' ? 0 : 1) - (b.jenis === 'M' ? 0 : 1))));
+      groups.forEach(g => { const f = g.items.map(x => x.drop).find(x => x && String(x).trim()); g.drop = f ? String(f).trim() : ''; });
       const nm = rec.kind === 'T' ? 'TEMPO' : 'CASH';
       return '<div class="ar-paper">' + groups.map(g => {
         let h = '<div class="sheet"><div class="ttl">DAFTAR TAGIHAN HARIAN - ' + nm + '</div>' +
-          '<div class="meta"><div>SALESMAN/DROPING : ' + umEsc(g.sales) + '</div><div>TANGGAL : ' + umFmtDate(new Date(rec.date + 'T00:00:00')) + '</div></div>' +
+          '<div class="meta"><div>SALESMAN/DROPING : ' + umEsc(g.sales) + ' / ' + (g.drop ? umEsc(g.drop) : '.........................') + '</div><div>TANGGAL : ' + umFmtDate(new Date(rec.date + 'T00:00:00')) + '</div></div>' +
           '<table><thead><tr><th>NO</th><th>NO FAKTUR</th><th>NAMA OUTLET</th><th>ALAMAT</th><th>TGL FAKTUR</th><th>TGL TEMPO</th><th>TAGIHAN</th><th>CASH</th><th>TRANSFER</th><th>KET</th><th>CATATAN</th></tr></thead><tbody>';
         g.items.forEach((it, k) => {
           h += '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + umEsc(it.noFaktur) + '</td><td>' + umEsc(it.toko) + '</td><td>' + umEsc(it.alamat) + '</td><td class="c">' + umEsc(it.tgl) + '</td><td class="c">' + umEsc(it.jt) + '</td>' +
