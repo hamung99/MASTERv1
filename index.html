@@ -721,8 +721,8 @@
       <div class="tabs" id="tabs">
         <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
         <button type="button" class="tab um-btn active" data-tab="lengkap">Data Penjualan</button>
-        <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
+        <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
         <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
@@ -819,8 +819,8 @@
             <option value="MINYAK">Minyak Fitri</option>
             <option value="RUPA">Rupa-Rupa</option>
           </select>
-          <button type="button" class="pb-btn um-send" id="umSendT" title="Kirim faktur TEMPO yang dicentang ke Data Tagihan Tempo">📋 Kirim ke Tagihan Tempo (<span id="umPickNT">0</span>)</button>
           <button type="button" class="pb-btn um-send" id="umSendC" title="Kirim faktur CASH yang dicentang ke Data Tagihan Cash">📋 Kirim ke Tagihan Cash (<span id="umPickNC">0</span>)</button>
+          <button type="button" class="pb-btn um-send" id="umSendT" title="Kirim faktur TEMPO yang dicentang ke Data Tagihan Tempo">📋 Kirim ke Tagihan Tempo (<span id="umPickNT">0</span>)</button>
           <button type="button" class="pb-btn" id="umPickClear">Kosongkan centang</button>
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
@@ -1868,11 +1868,11 @@
       }
 
       let html = '<table><thead><tr>' +
+        '<th>Sales</th>' +
         '<th class="um-chk" title="Centang semua faktur di tanggal yang sama (tanggal paling atas di halaman ini)"><input type="checkbox" class="um-pick-all"></th>' +
         '<th>Tgl Faktur</th>' +
         '<th>Tgl Tempo</th>' +
         '<th>No. Faktur</th>' +
-        '<th>Sales</th>' +
         '<th>Customer</th>' +
         '<th>Alamat</th>' +
         '<th>Kategori Produk</th>' +
@@ -1900,6 +1900,7 @@
               : tgSet.has(fk) ? '<span title="Sudah ada di Data Tagihan">📋</span>'
               : '<input type="checkbox" class="um-pick" data-fk="' + pe(fk) + '"' + (umPick.has(fk) ? ' checked' : '') + '>';
         }
+        html += '<td class="center">' + (show ? pe(r.Sales) : '') + '</td>';
         html += '<td class="um-chk">' + umc + '</td>';
         let totTxt = '';
         if (show) {
@@ -1913,7 +1914,6 @@
         html += '<td class="center">' + (show ? pe(r.Tanggal) : '') + '</td>';
         html += '<td class="center">' + (show ? pe(tglTempoOf(r)) : '') + '</td>';
         html += '<td class="center' + (show && invKind[fk] === 'NOL' ? ' fk-nol' : '') + (show && fk ? ' fk-link' : '') + '"' + (show && fk ? ' data-fk="' + pe(fk) + '" title="Klik: lihat detail / batalkan faktur atau item"' : '') + '>' + (show ? pe(r['No. Faktur']) + (fk && catatanMap[fk] ? ' <span title="' + pe(catatanMap[fk].text) + '">📝</span>' : '') : '') + '</td>';
-        html += '<td class="center">' + (show ? pe(r.Sales) : '') + '</td>';
         html += '<td class="col-customer">' + (show ? pe(r.Customer) : '') + '</td>';
         html += '<td class="col-alamat">' + (show ? pe(r.Alamat) : '') + '</td>';
         html += '<td class="center' + (show ? ' ln' : '') + '">' + (show ? kat : '') + '</td>';
@@ -2619,7 +2619,7 @@
         /* Centang semua hanya untuk tanggal yang sama (tanggal faktur paling atas di halaman ini).
            Saat dilepas, semua centang di halaman ini dilepas. */
         const boxes = Array.from(document.querySelectorAll('#table-lengkap .um-pick'));
-        const dateOf = c => { const td = c.closest('tr') && c.closest('tr').children[1]; return td ? td.textContent.trim() : ''; };
+        const dateOf = c => { const td = c.closest('tr') && c.closest('tr').children[2]; return td ? td.textContent.trim() : ''; };
         const target = boxes.length ? dateOf(boxes[0]) : '';
         boxes.forEach(c => {
           if (t.checked && dateOf(c) !== target) return;
