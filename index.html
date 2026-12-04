@@ -1175,8 +1175,9 @@
       const arr = Array.from(m.entries()).sort((a, b) => a[1].localeCompare(b[1], 'id'));
       salesSel.innerHTML = '<option value="">Semua Sales</option>' + arr.map(e => '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>').join('');
       salesSel.value = salesFilter;
+      try { updateBatalBadge(); } catch (e) {}
     }
-    function invalidateAll() { for (const k in tabState) { tabState[k].dirty = true; tabState[k].page = 1; } }
+    function invalidateAll() { try { updateBatalBadge(); } catch (e) {} for (const k in tabState) { tabState[k].dirty = true; tabState[k].page = 1; } }
     salesSel.addEventListener('change', () => {
       salesFilter = salesSel.value;
       invalidateAll();
@@ -2288,7 +2289,12 @@
     function snapOf(e) { return { Tanggal: e.Tanggal, 'No. Faktur': e['No. Faktur'], Customer: e.Customer, Sales: e.Sales, Pembayaran: e.Pembayaran, detail: e.detail, nilai: e.nilai, total: e.total }; }
     function pe(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function updateBatalBadge() {
-      const n = tabState.batal.data.filter(r => r.kind === 'NOL' && !batalMap[r.fk]).length;
+      /* Hitung dengan filter yang sama seperti daftar (bulan / tanggal / sales), supaya angka = isi tab */
+      let base = tabState.batal.data;
+      if (monthFilter) base = base.filter(r => (r.orphan && !r.Tanggal) || monthKey(r.Tanggal) === monthFilter);
+      if (dateFrom || dateTo) base = base.filter(inDateRange);
+      if (salesFilter) base = base.filter(r => (r.orphan && !r.Sales) || sKey(r) === salesFilter);
+      const n = base.filter(r => r.kind === 'NOL' && !batalMap[r.fk]).length;
       document.getElementById('batalN').textContent = n ? String(n) : '';
     }
     function pbRows() {
