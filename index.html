@@ -731,6 +731,7 @@
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
+        <button type="button" class="um-btn" id="bbTabBtn">⏳ Belum Bayar <span class="tab-n" id="bbN"></span></button>
         <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
       </div>
@@ -870,10 +871,27 @@
         <div class="table-wrapper"><div id="ttTable"></div></div>
       </div>
 
+      <div class="tab-content" id="tab-belumbayar">
+        <div class="pb-bar um-tools">
+          <select id="bbView" title="Tampilkan">
+            <option value="ALL">Semua (Cash + Tempo)</option>
+            <option value="D">Hanya Cash</option>
+            <option value="T">Hanya Tempo</option>
+          </select>
+          <input type="text" id="bbSearch" class="search-box" placeholder="Cari toko / faktur / sales..." autocomplete="off">
+          <button type="button" class="pb-btn um-send" id="bbBack" title="Kembalikan faktur yang dicentang ke Data Tagihan (Cash / Tempo sesuai asalnya) untuk ditagih lagi">↩ Kirim Kembali ke Tagihan (<span id="bbPickN">0</span>)</button>
+          <button type="button" class="pb-btn" id="bbExcel">📥 Simpan Excel</button>
+          <button type="button" class="pb-btn danger" id="bbDel">Hapus terpilih</button>
+          <div class="pb-info" id="bbInfo"></div>
+        </div>
+        <div class="table-wrapper"><div id="bbTable"></div></div>
+      </div>
+
       <div class="tab-content" id="tab-tagihan">
         <div class="pb-bar um-tools" id="tgBar">
           <label>Tanggal tagihan <input type="date" id="tgDate" class="um-date"></label>
           <button type="button" class="pb-btn um-send" id="tgToUm" title="Kirim faktur yang dicentang ke halaman Uang Masuk">💰 Kirim ke Uang Masuk (<span id="tgPickN">0</span>)</button>
+          <button type="button" class="pb-btn" id="tgToBb" title="Faktur yang dicentang tapi belum dibayar customer: pindahkan ke tab Belum Bayar (bisa ditagih lagi nanti)">⏳ Kirim ke Belum Bayar (<span id="tgBbN">0</span>)</button>
           <button type="button" class="pb-btn" id="tgFillAll" title="Isi kolom CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong (yang kurang/TITIP diubah manual)">✔ Bayar Penuh Semua (Cash)</button>
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
           <div class="tg-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
@@ -1114,6 +1132,8 @@
     let umSet = new Set();
     let tgItems = [];
     let tgSet = new Set();
+    let bbItems = [];
+    let bbSet = new Set();
     const tgPick = new Set();
     let tgSub = 'A';
     let tgMeta = { date: '' };
@@ -1913,6 +1933,7 @@
         if (show && fk && !batalMap[fk]) {
           umc = umSet.has(fk) ? '<span title="Sudah ada di Uang Masuk">💰</span>'
               : tgSet.has(fk) ? '<span title="Sudah ada di Data Tagihan">📋</span>'
+              : bbSet.has(fk) ? '<span title="Ada di tab Belum Bayar (kirim kembali ke Tagihan dari sana)">⏳</span>'
               : '<input type="checkbox" class="um-pick" data-fk="' + pe(fk) + '"' + (umPick.has(fk) ? ' checked' : '') + '>';
         }
         html += '<td class="center">' + (show ? pe(r.Sales) : '') + '</td>';
@@ -2161,7 +2182,7 @@
         const canSel = r => r._ik && !r._pair;
         const selCancel = cur.filter(r => canSel(r) && !r._ib && sel.has(r._ik)), selRestore = cur.filter(r => canSel(r) && r._ib && sel.has(r._ik));
         const nActive = cur.filter(r => canSel(r) && !r._ib).length, nCancelled = cur.filter(r => r._ib).length;
-        const sent = (typeof tgSet !== 'undefined' && tgSet.has(fk)) || (typeof umSet !== 'undefined' && umSet.has(fk));
+        const sent = (typeof bbSet !== 'undefined' && bbSet.has(fk)) || (typeof tgSet !== 'undefined' && tgSet.has(fk)) || (typeof umSet !== 'undefined' && umSet.has(fk));
         const th = 'padding:4px 8px;border:1px solid #ccc;background:#eee;text-align:center', td = 'padding:3px 8px;border:1px solid #ddd';
         const rows = cur.map(r => {
           const strike = r._ib ? 'text-decoration:line-through;color:#9ca3af;' : (r._pair ? 'color:#9ca3af;' : '');
@@ -2543,7 +2564,7 @@
         const act = bs.find(b => b.classList.contains('active'));
         sel.classList.toggle('is-on', !!act);
         if (act) sel.value = act.dataset.tab;
-        else if (document.getElementById('tab-panduan').classList.contains('active') || document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
+        else if (document.getElementById('tab-panduan').classList.contains('active') || document.getElementById('umTabBtn').classList.contains('active') || document.getElementById('ttTabBtn').classList.contains('active') || document.getElementById('bbTabBtn').classList.contains('active') || document.getElementById('tgTabBtn').classList.contains('active') || document.getElementById('tgTabBtnC').classList.contains('active')) {
           sel.insertAdjacentHTML('beforeend', '<option value="__um" hidden disabled>Pilih tampilan…</option>');
           sel.value = '__um';
         }
@@ -3183,7 +3204,7 @@
         const tempo = /^tempo$/i.test(a.pay);
         if (tempo !== (kind === 'T')) { skip++; return; }
         umPick.delete(a.fk);
-        if (tgSet.has(a.fk) || umSet.has(a.fk)) { dup++; return; }
+        if (tgSet.has(a.fk) || umSet.has(a.fk) || bbSet.has(a.fk)) { dup++; return; }
         const d = umParseDate(a.tglRaw);
         let jt = '';
         if (tempo && d) { const j = new Date(d); j.setDate(j.getDate() + 13); jt = umFmtDate(j); }
@@ -3204,10 +3225,24 @@
     }
 
     /* Data Tagihan -> Uang Masuk */
-    function tgUpdatePickN() { document.getElementById('tgPickN').textContent = tgPick.size; }
+    function tgUpdatePickN() { document.getElementById('tgPickN').textContent = tgPick.size; const b = document.getElementById('tgBbN'); if (b) b.textContent = tgPick.size; }
     async function tgToUm() {
-      const list = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
-      if (!list.length) { pbToast('Centang faktur dulu di Data Tagihan'); return; }
+      const picked = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      if (!picked.length) { pbToast('Centang faktur dulu di Data Tagihan'); return; }
+      /* Tanpa pembayaran (CASH & TRANSFER kosong) tidak masuk Uang Masuk -> otomatis ke tab Belum Bayar */
+      const unpaid = picked.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
+      const list = picked.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
+      if (unpaid.length) {
+        if (!bbLoadOk) { pbToast('Belum Bayar gagal dimuat — muat ulang halaman dulu'); return; }
+        arsipSaveTg(tgKind);   /* simpan daftar hari ini ke arsip sebelum faktur belum bayar dipindah */
+        bbMoveFromTg(unpaid);
+        await bbSave();
+      }
+      if (!list.length) {
+        tgAfterChange(); tgUpdatePickN(); await tgSave(); tgRender(); renderTab('lengkap');
+        pbToast('⏳ ' + unpaid.length + ' faktur belum ada pembayaran → dipindah ke Belum Bayar');
+        return;
+      }
       list.forEach(x => umItems.push({
         fk: x.fk, tab: x.tab, sales: x.sales, noFaktur: x.noFaktur, toko: x.toko, alamat: x.alamat,
         tgl: x.tgl, jt: x.jt, tagihan: x.tagihan, jenis: x.jenis,
@@ -3218,9 +3253,10 @@
       umAfterChange(); tgAfterChange();
       umItems.slice(-list.length).forEach(it => ttSyncUmItem(it, false, false, true));   /* true = faktur baru dikirim: bila sudah tercatat titip, masuk ke Titip ke 2/3 */
       await umSave();
+      if (unpaid.length) await tgSave();
       arsipSaveTg(tgKind); arsipSaveUm();
       tgRender(); renderTab('lengkap');
-      pbToast('💰 ' + list.length + ' faktur dikirim ke Uang Masuk');
+      pbToast('💰 ' + list.length + ' faktur dikirim ke Uang Masuk' + (unpaid.length ? ' · ⏳ ' + unpaid.length + ' faktur belum bayar → dipindah ke Belum Bayar' : ''));
     }
     document.getElementById('tgToUm').addEventListener('click', tgToUm);
 
@@ -3809,6 +3845,192 @@
       XLSX.writeFile(wb, 'Cek Titip ' + umTodayISO() + '.xlsx');
     });
 
+    /* ===================== BELUM BAYAR ===================== */
+    /* Alur: Data Tagihan -> (customer belum bayar) -> Belum Bayar -> kembali ke Data Tagihan untuk ditagih lagi.
+       Faktur yang SUDAH bayar sebagian tetap lewat Uang Masuk (keterangan TITIP -> Cek Titip). */
+    const BB_DB = 'pjbelumbayar-v1' + DB_SFX, BB_ST = 'pjbelumbayar-data';
+    let bbLoadOk = false;    /* false bila gagal memuat: penyimpanan diblokir supaya data lama tidak tertimpa */
+    const bbSel = new Set();
+    function bbOpen() {
+      return new Promise((ok, no) => {
+        const q = indexedDB.open(BB_DB, 1);
+        q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(BB_ST)) q.result.createObjectStore(BB_ST); };
+        q.onsuccess = () => { const db = q.result; db.onversionchange = () => db.close(); ok(db); };
+        q.onerror = () => no(q.error);
+      });
+    }
+    async function bbLoad() {
+      try {
+        const db = await bbOpen();
+        const v = await new Promise((ok, no) => {
+          const r = db.transaction(BB_ST, 'readonly').objectStore(BB_ST).get('latest');
+          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+        });
+        db.close();
+        bbItems = (v && Array.isArray(v.items)) ? v.items : [];
+        bbLoadOk = true;
+      } catch (e) { console.error('Gagal memuat Belum Bayar:', e); pbToast('Gagal memuat Belum Bayar — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
+      bbAfterChange();
+    }
+    async function bbSave() {
+      if (!bbLoadOk) { pbToast('Belum Bayar tidak disimpan (data gagal dimuat). Muat ulang halaman.'); return; }
+      try {
+        const db = await bbOpen();
+        try {
+          await new Promise((ok, no) => {
+            const tx = db.transaction(BB_ST, 'readwrite');
+            tx.objectStore(BB_ST).put({ items: bbItems }, 'latest');
+            tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+          });
+        } finally { db.close(); }
+        try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('bb'); bc.close(); } catch (e) {}
+      } catch (e) { console.error('Gagal menyimpan Belum Bayar:', e); pbToast('Gagal menyimpan Belum Bayar permanen'); }
+    }
+    let _bbT; function bbSaveSoon() { clearTimeout(_bbT); _bbT = setTimeout(bbSave, 400); }
+    function bbAfterChange() {
+      bbSet = new Set(bbItems.map(x => x.fk));
+      const el = document.getElementById('bbN'); if (el) el.textContent = bbItems.length || '';
+    }
+    const bbFm = n => Number(n || 0).toLocaleString('id-ID');
+    function bbUmurFaktur(x) {
+      const d = umParseDate(x.tgl); if (!d) return null;
+      let n = new Date(); n = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+      return Math.max(0, Math.round((n - d) / 864e5));
+    }
+    function bbRows() {
+      const view = document.getElementById('bbView').value, q = document.getElementById('bbSearch').value.trim().toLowerCase();
+      return bbItems.filter(x => (view === 'ALL' || (x.tab === 'T' ? 'T' : 'D') === view) &&
+        (!q || (x.toko + ' ' + x.noFaktur + ' ' + x.sales + ' ' + x.alamat + ' ' + (x.catatan || '')).toLowerCase().includes(q)))
+        .sort((a, b) => String(b.tglBB).localeCompare(String(a.tglBB)) || String(a.sales).localeCompare(String(b.sales)) || String(a.toko).localeCompare(String(b.toko)));
+    }
+    function bbUpdatePickN() {
+      const vis = new Set(bbRows().map(x => x.id));
+      document.getElementById('bbPickN').textContent = bbItems.filter(x => bbSel.has(x.id) && vis.has(x.id)).length;
+    }
+    function bbRender() {
+      const rows = bbRows();
+      let h = '<table class="tt-table"><thead><tr><th><input type="checkbox" id="bbAll" title="Pilih semua yang tampil"></th><th>NO</th><th>SALES</th><th>JENIS</th><th>KAT PRODUK</th><th>NO. FAKTUR</th><th>TGL FAKTUR</th><th>TGL TEMPO</th><th>CUSTOMER</th><th>ALAMAT</th><th>TAGIHAN</th><th>TGL BELUM BAYAR</th><th>UMUR FAKTUR<br>(HARI)</th><th>DITAGIH<br>(KALI)</th><th>CATATAN</th></tr></thead><tbody>';
+      if (!rows.length) h += '<tr><td colspan="15" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada faktur belum bayar. Di tab Cetak Tagihan, centang faktur yang belum dibayar customer, lalu klik "Kirim ke Belum Bayar".</td></tr>';
+      let tot = 0;
+      rows.forEach((x, i) => {
+        tot += umNum(x.tagihan);
+        const u = bbUmurFaktur(x), kali = umNum(x.kali) || 1;
+        h += '<tr><td class="c"><input type="checkbox" class="bb-pick" data-id="' + x.id + '"' + (bbSel.has(x.id) ? ' checked' : '') + '></td>' +
+          '<td class="c">' + (i + 1) + '</td><td>' + umEsc(x.sales) + '</td><td class="c">' + (x.tab === 'T' ? 'TEMPO' : 'CASH') + '</td>' +
+          '<td class="c">' + (x.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td><td class="c">' + umEsc(x.noFaktur) + '</td>' +
+          '<td class="c">' + umEsc(x.tgl) + '</td><td class="c">' + umEsc(x.jt || '') + '</td>' +
+          '<td>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td>' +
+          '<td class="r">' + bbFm(x.tagihan) + '</td><td class="c">' + ttIsoToDmy(x.tglBB) + '</td>' +
+          '<td class="c">' + (u === null ? '' : u) + '</td>' +
+          '<td class="c' + (kali >= 3 ? ' tt-umur-red' : '') + '"' + (kali >= 3 ? ' title="Sudah ' + kali + ' kali ditagih tapi belum bayar"' : '') + '>' + kali + '</td>' +
+          '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="mis. toko tutup / janji bayar Jumat" value="' + umEsc(x.catatan || '') + '"></td></tr>';
+      });
+      h += '</tbody><tfoot><tr><td colspan="10" class="r">TOTAL BELUM BAYAR (yang tampil)</td><td class="r">' + bbFm(tot) + '</td><td colspan="4"></td></tr></tfoot></table>';
+      document.getElementById('bbTable').innerHTML = h;
+      document.getElementById('bbInfo').textContent = rows.length + ' faktur tampil · ' + bbItems.length + ' belum bayar total';
+      bbUpdatePickN();
+    }
+    function bbShow() {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      ['umTabBtn', 'ttTabBtn', 'tgTabBtn', 'tgTabBtnC'].forEach(id => document.getElementById(id).classList.remove('active'));
+      currentTab = 'belumbayar';
+      document.getElementById('tab-belumbayar').classList.add('active');
+      document.getElementById('bbTabBtn').classList.add('active');
+      globalSearch.value = '';
+      bbRender();
+    }
+    document.getElementById('bbTabBtn').addEventListener('click', bbShow);
+    /* tombol tab lain / Panduan: matikan sorotan tab Belum Bayar */
+    document.addEventListener('click', e => {
+      const b = e.target.closest('#tabs button, #pgMenuBtn');
+      if (b && b.id !== 'bbTabBtn') document.getElementById('bbTabBtn').classList.remove('active');
+    }, true);
+    document.getElementById('bbView').addEventListener('change', () => { bbSel.clear(); bbRender(); });
+    document.getElementById('bbSearch').addEventListener('input', () => { clearTimeout(bbRender._t); bbRender._t = setTimeout(bbRender, 200); });
+    const bbTableEl = document.getElementById('bbTable');
+    bbTableEl.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'bbAll') { bbRows().forEach(x => { if (t.checked) bbSel.add(x.id); else bbSel.delete(x.id); }); bbRender(); return; }
+      if (t.classList.contains('bb-pick')) { if (t.checked) bbSel.add(t.dataset.id); else bbSel.delete(t.dataset.id); bbUpdatePickN(); }
+    });
+    bbTableEl.addEventListener('input', e => {
+      const t = e.target;
+      if (t.classList.contains('tt-in') && t.dataset.f === 'catatan') { const x = bbItems.find(y => y.id === t.dataset.id); if (x) { x.catatan = t.value; bbSaveSoon(); } }
+    });
+    function bbSelected() { const vis = new Set(bbRows().map(x => x.id)); return bbItems.filter(x => bbSel.has(x.id) && vis.has(x.id)); }
+
+    /* pindahkan faktur (item tgItems) ke Belum Bayar; pemanggil yang menyimpan & me-render */
+    function bbMoveFromTg(move) {
+      const today = tgMeta.date || umTodayISO();
+      move.forEach(x => {
+        bbItems.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: x.fk, tab: x.tab === 'T' ? 'T' : 'D',
+          sales: x.sales || '', noFaktur: x.noFaktur || '', toko: x.toko || '', alamat: x.alamat || '',
+          tgl: x.tgl || '', jt: x.jt || '', tagihan: umNum(x.tagihan), jenis: x.jenis || 'R', drop: x.drop || '',
+          tglBB: today, kali: (umNum(x.bbKali) || 0) + 1, catatan: x.ket || ''
+        });
+        tgPick.delete(x.fk);
+      });
+      const gone = new Set(move.map(x => x.fk));
+      tgItems = tgItems.filter(x => !gone.has(x.fk));
+      bbAfterChange();
+    }
+    /* Data Tagihan -> Belum Bayar (manual, faktur yang dicentang) */
+    async function tgToBb() {
+      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      if (!list.length) { pbToast('Centang faktur yang belum dibayar dulu di Data Tagihan'); return; }
+      const paid = list.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
+      const move = list.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
+      if (!move.length) { pbToast('Faktur yang dicentang sudah ada pembayaran — kirim ke Uang Masuk (TITIP / LUNAS), bukan Belum Bayar'); return; }
+      if (!bbLoadOk) { pbToast('Belum Bayar gagal dimuat — muat ulang halaman dulu'); return; }
+      bbMoveFromTg(move);
+      tgAfterChange(); tgUpdatePickN();
+      await bbSave(); await tgSave();
+      tgRender(); renderTab('lengkap');
+      pbToast('⏳ ' + move.length + ' faktur dipindah ke Belum Bayar' + (paid.length ? ' · ' + paid.length + ' faktur sudah ada pembayaran, tetap di Tagihan (kirim ke Uang Masuk)' : ''));
+    }
+    document.getElementById('tgToBb').addEventListener('click', tgToBb);
+
+    /* Belum Bayar -> Data Tagihan (ditagih lagi) */
+    document.getElementById('bbBack').addEventListener('click', async () => {
+      const l = bbSelected(); if (!l.length) { pbToast('Centang faktur belum bayar dulu'); return; }
+      const ok = l.filter(x => !tgSet.has(x.fk) && !umSet.has(x.fk)), skip = l.length - ok.length;
+      if (!ok.length) { pbToast('Faktur yang dicentang sudah ada di Data Tagihan / Uang Masuk'); return; }
+      const kinds = new Set();
+      ok.forEach(x => {
+        const k = x.tab === 'T' ? 'T' : 'D'; kinds.add(k);
+        tgItems.push({ fk: x.fk, tab: k, sales: x.sales, noFaktur: x.noFaktur, toko: x.toko, alamat: x.alamat, tgl: x.tgl, jt: x.jt,
+          tagihan: x.tagihan, jenis: x.jenis, drop: x.drop || '', ket: x.catatan || '', bbKali: umNum(x.kali) || 1 });
+        if (tgMeta.del) delete tgMeta.del[x.fk];
+      });
+      const gone = new Set(ok.map(x => x.fk));
+      bbItems = bbItems.filter(x => !gone.has(x.fk)); bbSel.clear();
+      kinds.forEach(k => tgNewSet(k, true));   /* tombol Cetak Tagihan berkedip */
+      bbAfterChange(); tgAfterChange();
+      await tgSave(); await bbSave();
+      bbRender(); renderTab('lengkap');
+      pbToast('↩ ' + ok.length + ' faktur dikembalikan ke Data Tagihan' + (skip ? ' · ' + skip + ' dilewati (sudah ada di Tagihan/Uang Masuk)' : ''));
+    });
+    document.getElementById('bbDel').addEventListener('click', async () => {
+      const l = bbSelected(); if (!l.length) { pbToast('Centang faktur yang mau dihapus dulu'); return; }
+      if (!confirm('Hapus ' + l.length + ' faktur dari Belum Bayar?\n\nIni tidak menghapus data penjualan; faktur akan bisa dikirim ke Tagihan lagi dari Data Penjualan.')) return;
+      const ids = new Set(l.map(x => x.id));
+      bbItems = bbItems.filter(x => !ids.has(x.id)); bbSel.clear();
+      bbAfterChange(); bbRender(); await bbSave(); renderTab('lengkap');
+    });
+    document.getElementById('bbExcel').addEventListener('click', () => {
+      const rows = bbRows(); if (!rows.length) { pbToast('Tidak ada data untuk disimpan'); return; }
+      if (typeof XLSX === 'undefined') { pbToast('Library Excel belum termuat (cek koneksi internet)'); return; }
+      const head = ['Sales', 'Jenis', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Tagihan', 'Tgl Belum Bayar', 'Umur Faktur (hari)', 'Ditagih (kali)', 'Catatan'];
+      const body = rows.map(x => { const u = bbUmurFaktur(x); return [x.sales, x.tab === 'T' ? 'TEMPO' : 'CASH', x.jenis === 'M' ? 'MINYAK' : 'RUPA2', x.noFaktur, x.tgl, x.jt || '', x.toko, x.alamat, umNum(x.tagihan), ttIsoToDmy(x.tglBB), u === null ? '' : u, umNum(x.kali) || 1, x.catatan || '']; });
+      body.push(['', '', '', '', '', '', '', 'TOTAL', rows.reduce((a, x) => a + umNum(x.tagihan), 0), '', '', '', '']);
+      const ws = XLSX.utils.aoa_to_sheet([head].concat(body));
+      ws['!cols'] = [12, 8, 11, 14, 11, 11, 26, 28, 13, 14, 12, 10, 30].map(w => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Belum Bayar');
+      XLSX.writeFile(wb, 'Belum Bayar ' + umTodayISO() + '.xlsx');
+    });
+
     /* ===================== ARSIP RIWAYAT (Tagihan & Uang Masuk) ===================== */
     /* Daftar hari itu disimpan otomatis ke arsip saat "Kirim ke Uang Masuk" dan "Kosongkan",
        lalu bisa dilihat / dicetak ulang per tanggal lewat tombol 📚 Arsip. */
@@ -4046,7 +4268,7 @@
     });
     tgpCount();
 
-    (window.libsReady || Promise.resolve()).then(loadBatal).then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(ibLoad).then(ctLoad).then(loadPJ);
+    (window.libsReady || Promise.resolve()).then(loadBatal).then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(bbLoad).then(ibLoad).then(ctLoad).then(loadPJ);
   </script>
 <script>
 /* ===== Panduan: dibuka lewat Menu → Panduan Alur Kerja (juga saat data masih kosong) ===== */
