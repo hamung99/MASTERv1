@@ -3260,7 +3260,7 @@
       }
       list.forEach(x => umItems.push({
         fk: x.fk, tab: x.tab, sales: x.sales, noFaktur: x.noFaktur, toko: x.toko, alamat: x.alamat,
-        tgl: x.tgl, jt: x.jt, tagihan: x.tagihan, jenis: x.jenis,
+        tgl: x.tgl, jt: x.jt, tagihan: x.tagihan, asal: x.asal, jenis: x.jenis,
         mc: x.jenis === 'M' ? umNum(x.pc) : 0, mt: x.jenis === 'M' ? umNum(x.pt) : 0,
         rc: x.jenis === 'M' ? 0 : umNum(x.pc), rt: x.jenis === 'M' ? 0 : umNum(x.pt), ket: x.ket || ''
       }));
@@ -3336,7 +3336,7 @@
             '<td>' + umEsc(it.alamat) + '</td>' +
             '<td class="c">' + umEsc(it.tgl) + '</td>' +
             '<td class="c"><input class="um-in" style="text-align:center" data-i="' + i + '" data-f="jt" value="' + umEsc(it.jt) + '"></td>' +
-            '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="tagihan" inputmode="numeric" title="Tagihan bisa diubah (mis. setelah titip)" value="' + umFmt(it.tagihan) + '"></td>' +
+            '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="tagihan" inputmode="numeric" title="Tagihan bisa diubah (mis. customer hanya ambil sebagian barang). Nilai semula tercatat." value="' + umFmt(it.tagihan) + '">' + tgAsalHtml(it) + '</td>' +
             payCell('pc') + payCell('pt') +
             '<td>' + (it.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td>' + noteCell +
             '<td class="um-act um-noprint c">' + (sent ? '<span class="tg-sent" title="Sudah dikirim ke Uang Masuk">💰</span>' : '<input type="checkbox" class="tg-pick" data-fk="' + umEsc(it.fk) + '"' + (tgPick.has(it.fk) ? ' checked' : '') + '>') +
@@ -3369,6 +3369,7 @@
     }
 
     const TG_NUM = ['tagihan', 'pc', 'pt'];
+    function tgAsalHtml(it) { return '<div class="tg-asal um-noprint" style="font-size:.68rem;line-height:1.1;color:#b45309;font-weight:600;white-space:nowrap">' + (it.asal ? 'DIKURANGI · semula ' + umFmt(it.asal) + (umSet.has(it.fk) ? '' : ' <button type="button" data-act="restoreasal" data-i="' + tgItems.indexOf(it) + '" title="Kembalikan TAGIHAN ke nilai semula" style="font-size:.68rem;padding:0 4px;border:1px solid #fdba74;border-radius:4px;background:#fff7ed;color:#b45309;cursor:pointer">↺ Kembalikan</button>') : '') + '</div>'; }
     /* Otomatis: bayar kurang dari tagihan -> TITIP; bayar penuh -> LUNAS (catatan manual tidak ditimpa) */
     function tgAutoKet(it) {
       const p = umNum(it.pc) + umNum(it.pt), t = umNum(it.tagihan), k = String(it.ket || '').trim().toUpperCase();
@@ -3426,7 +3427,13 @@
       const it = tgItems[+t.dataset.i]; if (!it) return;
       const f = t.dataset.f;
       if (TG_NUM.includes(f)) {
+        const prevV = umNum(it[f]);
         it[f] = parseInt(t.value.replace(/\D/g, ''), 10) || 0;
+        if (f === 'tagihan') {   /* catat nilai semula bila tagihan diubah (mis. barang dikurangi) */
+          if (it.asal === undefined && it[f] !== prevV) it.asal = prevV;
+          if (it.asal !== undefined && it[f] === it.asal) delete it.asal;
+          const am = t.closest('td').querySelector('.tg-asal'); if (am) am.outerHTML = tgAsalHtml(it);
+        }
         tgAutoKet(it);
         const kc = t.closest('tr').querySelector('[data-f="ket"]'); if (kc) kc.value = it.ket || '';
         tgRecalc();
@@ -3438,9 +3445,26 @@
       const t = e.target;
       if (t.classList.contains('um-in') && TG_NUM.includes(t.dataset.f)) { const it = tgItems[+t.dataset.i]; if (it) t.value = umFmt(it[t.dataset.f]); }
     });
-    tgPaperEl.addEventListener('focusin', e => { if (e.target.classList.contains('um-in')) e.target.select(); });
-    tgPaperEl.addEventListener('change', e => {
+    tgPaperEl.addEventListener('focusin', e => {
       const t = e.target;
+      if (!t.classList.contains('um-in')) return;
+      t.select();
+      if (t.dataset.f === 'tagihan') { const it = tgItems[+t.dataset.i]; if (it) t._snap = { v: umNum(it.tagihan), asal: it.asal, ket: it.ket }; }
+    });
+    tgPaperEl.addEventListener('change', async e => {
+      const t = e.target;
+      if (t.classList.contains('um-in') && t.dataset.f === 'tagihan') {   /* peringatan saat TAGIHAN diubah */
+        const it = tgItems[+t.dataset.i], sn = t._snap; if (!it || !sn) return;
+        const now = umNum(it.tagihan);
+        if (now === sn.v || (sn.asal !== undefined && now === sn.asal)) { t._snap = null; return; }   /* tidak berubah / dikembalikan ke semula: tanpa tanya */
+        const ok = confirm('⚠ UBAH TAGIHAN?\n\nFaktur : ' + (it.noFaktur || '') + '\nOutlet : ' + (it.toko || '') + '\nDari   : Rp ' + umFmt(sn.v) + '\nMenjadi: Rp ' + umFmt(now) + '\n\nPastikan ini faktur yang benar.\nNilai semula tetap tercatat dan bisa dikembalikan dengan tombol "↺ Kembalikan".');
+        t._snap = null;
+        if (!ok) {
+          it.tagihan = sn.v; if (sn.asal === undefined) delete it.asal; else it.asal = sn.asal; it.ket = sn.ket;
+          tgRender(); await tgSave(); pbToast('Perubahan tagihan dibatalkan');
+        }
+        return;
+      }
       if (t.classList.contains('tg-pick')) {
         if (t.checked) tgPick.add(t.dataset.fk); else tgPick.delete(t.dataset.fk);
         tgUpdatePickN();
@@ -3453,6 +3477,13 @@
     tgPaperEl.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const i = +b.dataset.i, it = tgItems[i]; if (!it) return;
+      if (b.dataset.act === 'restoreasal') {
+        if (it.asal === undefined) return;
+        it.tagihan = it.asal; delete it.asal;
+        if (String(it.ket || '').trim().toUpperCase() === 'LUNAS' || String(it.ket || '').trim().toUpperCase() === 'TITIP') it.ket = '';
+        tgAutoKet(it);
+        tgRender(); await tgSave(); pbToast('↺ Tagihan faktur ' + (it.noFaktur || '') + ' dikembalikan ke Rp ' + umFmt(it.tagihan)); return;
+      }
       if (b.dataset.act === 'fillc' || b.dataset.act === 'fillt') {
         const tg = umNum(it.tagihan);
         const wasOn = tgFillState(it) === (b.dataset.act === 'fillc' ? 'c' : 't');
@@ -3714,7 +3745,8 @@
         if (!e) {
           const di = ttDeleted.indexOf(it.fk);
           if (di >= 0) { if (fromLoad) return; ttDeleted.splice(di, 1); }   /* dihapus manual: jangan muncul lagi saat reload; baru muncul lagi bila user mengubah faktur itu */
-          const orig = (typeof invTotals !== 'undefined' && invTotals && invTotals.get && invTotals.get(it.fk)) || tag;   /* Total Faktur asli, tidak ikut berubah bila tagihan di Uang Masuk diedit */
+          const orig = it.asal ? tag : ((typeof invTotals !== 'undefined' && invTotals && invTotals.get && invTotals.get(it.fk)) || tag);   /* it.asal = tagihan sengaja dikurangi di Data Tagihan -> pakai nilai baru */
+             /* Total Faktur asli, tidak ikut berubah bila tagihan di Uang Masuk diedit */
           ttItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: it.fk, sales: it.sales || '', noFaktur: it.noFaktur || '', toko: it.toko || '', alamat: it.alamat || '',
             tglFaktur: it.tgl || '', jt: it.jt || '', kat: kat, tglTitip: today, tagihan: orig, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', t2: { tgl: '', bayar: 0 }, t3: { tgl: '', bayar: 0 }, cek: false, auto: true });
         } else {
@@ -3984,7 +4016,7 @@
         bbItems.push({
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: x.fk, tab: x.tab === 'T' ? 'T' : 'D',
           sales: x.sales || '', noFaktur: x.noFaktur || '', toko: x.toko || '', alamat: x.alamat || '',
-          tgl: x.tgl || '', jt: x.jt || '', tagihan: umNum(x.tagihan), jenis: x.jenis || 'R', drop: x.drop || '',
+          tgl: x.tgl || '', jt: x.jt || '', tagihan: umNum(x.tagihan), asal: x.asal, jenis: x.jenis || 'R', drop: x.drop || '',
           tglBB: today, dates: temp ? (Array.isArray(x.bbDates) ? x.bbDates : []).slice(0, 3) : (Array.isArray(x.bbDates) ? x.bbDates : []).concat(today).slice(0, 3),
           kali: (umNum(x.bbKali) || 0) + (temp ? 0 : 1), temp: !!temp,
           catatan: temp ? ('Batal sementara ' + ttIsoToDmy(today) + (x.ket ? ' · ' + x.ket : '')) : (x.ket || '')
@@ -4039,7 +4071,7 @@
       ok.forEach(x => {
         const k = x.tab === 'T' ? 'T' : 'D'; kinds.add(k);
         tgItems.push({ fk: x.fk, tab: k, sales: x.sales, noFaktur: x.noFaktur, toko: x.toko, alamat: x.alamat, tgl: x.tgl, jt: x.jt,
-          tagihan: x.tagihan, jenis: x.jenis, drop: x.drop || '', ket: x.catatan || '', bbKali: x.kali === undefined ? 1 : umNum(x.kali), bbDates: bbDates(x).slice() });
+          tagihan: x.tagihan, asal: x.asal, jenis: x.jenis, drop: x.drop || '', ket: x.catatan || '', bbKali: x.kali === undefined ? 1 : umNum(x.kali), bbDates: bbDates(x).slice() });
         if (tgMeta.del) delete tgMeta.del[x.fk];
       });
       const gone = new Set(ok.map(x => x.fk));
