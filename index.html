@@ -430,6 +430,10 @@
     .tt-table input.tt-in { width:100%; min-width:120px; border:1px solid transparent; background:transparent; color:inherit; font:inherit; padding:2px 4px; }
     .tt-table input.tt-in:focus { border-color:#f59e0b; background:rgba(245,158,11,.12); outline:none; }
     .tt-table tfoot td { font-weight:700; background:rgba(245,158,11,.15); }
+    .tt-table thead tr.tt-sub th { top:30px; }
+    .tt-table th { text-align:center; }
+    .tt-table input.tt-n { min-width:90px; text-align:right; }
+    .tt-table td input[type=date].tt-in { min-width:128px; }
     .tt-badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.72rem; font-weight:700; }
     .tt-badge.b { background:#fde68a; color:#92400e; }
     .tt-badge.l { background:#bbf7d0; color:#166534; }
@@ -1020,7 +1024,9 @@
               <li>Faktur yang keterangannya <b>TITIP</b> di Uang Masuk masuk ke sini otomatis. Datanya tetap ada walau laporan Uang Masuk dikosongkan.</li>
               <li>Bila titipan sudah dilunasi, centang fakturnya lalu klik <b>✔ Tandai Lunas</b>. Salah tandai? Klik <b>↺ Kembalikan</b>.</li>
               <li>Pilihan tampilan: <i>Belum lunas</i>, <i>Sudah lunas</i>, <i>Semua</i>. Kotak cari bisa dipakai untuk toko, faktur, atau sales.</li>
-              <li><b>📥 Simpan Excel</b> membuat rekap titipan.</li>
+              <li>Kolom tabel: Sales, Kat Produk, No. Faktur, Tgl Faktur, Tgl Tempo, Customer, Alamat, Total Faktur, lalu <b>Titip ke 1 / 2 / 3</b> (Tgl, Bayar, Sisa Tagihan) dan Ket. <b>Titip ke 1</b> terisi otomatis dari Uang Masuk.</li>
+              <li>Bila pelanggan menyicil lagi, isi <b>Tgl</b> dan <b>Bayar</b> di Titip ke 2 / Titip ke 3. Sisa Tagihan dihitung otomatis dan faktur otomatis <b>LUNAS</b> saat sisanya habis.</li>
+              <li><b>📥 Simpan Excel</b> membuat rekap titipan dengan susunan kolom yang sama.</li>
               <li>Bila keterangan sebuah faktur di Uang Masuk diubah menjadi bukan TITIP, faktur itu otomatis hilang dari Cek Titip.</li>
             </ul>
           </details>
@@ -3584,7 +3590,16 @@
       const el = document.getElementById('ttN'); if (el) el.textContent = n || '';
     }
     const ttIsTitip = k => /^\s*TITIP\b/i.test(String(k || ''));   /* diawali kata TITIP (mis. "TITIP", "TITIP BCA"); "titipan kemarin" di tengah kalimat tidak dihitung */
-    const ttSisa = x => Math.max(0, umNum(x.tagihan) - umNum(x.bayar));
+    /* Titip ke 1 otomatis dari Uang Masuk (tglTitip + bayar); Titip ke 2 & 3 diisi manual di tab ini (x.t2, x.t3) */
+    const ttPays = x => [
+      { tgl: x.tglTitip || '', bayar: umNum(x.bayar) },
+      { tgl: (x.t2 && x.t2.tgl) || '', bayar: umNum(x.t2 && x.t2.bayar) },
+      { tgl: (x.t3 && x.t3.tgl) || '', bayar: umNum(x.t3 && x.t3.bayar) }
+    ];
+    const ttPaid = x => ttPays(x).reduce((a, q) => a + q.bayar, 0);
+    const ttSisa = x => Math.max(0, umNum(x.tagihan) - ttPaid(x));
+    function ttSisaAt(x, k) { const q = ttPays(x); let r = umNum(x.tagihan); for (let i = 0; i <= k; i++) r -= q[i].bayar; return Math.max(0, r); }
+    const ttFm = n => Number(n || 0).toLocaleString('id-ID');
     function ttIsoToDmy(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
 
     /* Bayar kurang dari tagihan -> TITIP; bayar penuh -> LUNAS (catatan manual tidak ditimpa) */
@@ -3605,9 +3620,9 @@
           const di = ttDeleted.indexOf(it.fk);
           if (di >= 0) { if (fromLoad) return; ttDeleted.splice(di, 1); }   /* dihapus manual: jangan muncul lagi saat reload; baru muncul lagi bila user mengubah faktur itu */
           ttItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: it.fk, sales: it.sales || '', noFaktur: it.noFaktur || '', toko: it.toko || '', alamat: it.alamat || '',
-            tglFaktur: it.tgl || '', tglTitip: umMeta.date || umTodayISO(), tagihan: tag, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', auto: true });
+            tglFaktur: it.tgl || '', jt: it.jt || '', kat: it.jenis === 'M' ? 'MINYAK' : 'RUPA2', tglTitip: umMeta.date || umTodayISO(), tagihan: tag, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', t2: { tgl: '', bayar: 0 }, t3: { tgl: '', bayar: 0 }, auto: true });
         } else if (ttItems[idx].status !== 'L') {
-          Object.assign(ttItems[idx], { tagihan: tag, bayar: bayar, ket: it.ket });
+          Object.assign(ttItems[idx], { tagihan: tag, bayar: bayar, ket: it.ket, jt: it.jt || ttItems[idx].jt || '', kat: it.jenis === 'M' ? 'MINYAK' : 'RUPA2' });
         } else return;
       } else if (allowRemove && idx >= 0 && ttItems[idx].status !== 'L' && ttItems[idx].auto) {
         ttItems.splice(idx, 1);   /* keterangan diubah bukan TITIP lagi */
@@ -3622,25 +3637,46 @@
         (!q || (x.toko + ' ' + x.noFaktur + ' ' + x.sales + ' ' + x.alamat + ' ' + x.catatan).toLowerCase().includes(q)))
         .sort((a, b) => String(b.tglTitip).localeCompare(String(a.tglTitip)) || String(a.sales).localeCompare(String(b.sales)) || String(a.toko).localeCompare(String(b.toko)));
     }
+    function ttPayCells(x, k) {
+      const q = ttPays(x)[k];
+      if (k === 0) return '<td class="c">' + ttIsoToDmy(q.tgl) + '</td><td class="r">' + ttFm(q.bayar) + '</td><td class="r" data-sisa="' + x.id + '-0">' + ttFm(ttSisaAt(x, 0)) + '</td>';
+      const key = 't' + (k + 1);
+      return '<td class="c"><input type="date" class="tt-in" data-id="' + x.id + '" data-f="' + key + 'tgl" value="' + umEsc(q.tgl) + '"></td>' +
+        '<td class="r"><input class="tt-in tt-n" inputmode="numeric" data-id="' + x.id + '" data-f="' + key + 'bayar" placeholder="0" value="' + (q.bayar ? ttFm(q.bayar) : '') + '"></td>' +
+        '<td class="r" data-sisa="' + x.id + '-' + k + '">' + (q.bayar > 0 ? ttFm(ttSisaAt(x, k)) : '') + '</td>';
+    }
     function ttRender() {
-      const rows = ttRows(), fm = n => Number(n || 0).toLocaleString('id-ID');
-      let h = '<table class="tt-table"><thead><tr><th><input type="checkbox" id="ttAll" title="Pilih semua yang tampil"></th><th>NO</th><th>TGL TITIP</th><th>SALES</th><th>NO FAKTUR</th><th>NAMA TOKO</th><th>ALAMAT</th><th>TGL FAKTUR</th><th>TAGIHAN</th><th>DIBAYAR</th><th>SISA</th><th>STATUS</th><th>TGL LUNAS</th><th>CATATAN</th></tr></thead><tbody>';
-      if (!rows.length) h += '<tr><td colspan="14" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada data titip. Faktur dengan keterangan TITIP di tab Uang Masuk akan otomatis masuk ke sini.</td></tr>';
-      let tSisa = 0;
+      const rows = ttRows();
+      let h = '<table class="tt-table"><thead><tr><th rowspan="2"><input type="checkbox" id="ttAll" title="Pilih semua yang tampil"></th><th rowspan="2">NO</th><th rowspan="2">SALES</th><th rowspan="2">KAT PRODUK</th><th rowspan="2">NO. FAKTUR</th><th rowspan="2">TGL FAKTUR</th><th rowspan="2">TGL TEMPO</th><th rowspan="2">CUSTOMER</th><th rowspan="2">ALAMAT</th><th rowspan="2">TOTAL FAKTUR</th>' +
+        '<th colspan="3">TITIP KE 1</th><th colspan="3">TITIP KE 2</th><th colspan="3">TITIP KE 3</th><th rowspan="2">KET</th><th rowspan="2">STATUS</th></tr><tr class="tt-sub">' +
+        '<th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th><th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th><th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th></tr></thead><tbody>';
+      if (!rows.length) h += '<tr><td colspan="21" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada data titip. Faktur dengan keterangan TITIP di tab Uang Masuk akan otomatis masuk ke sini.</td></tr>';
+      let tSisa = 0, tFak = 0;
       rows.forEach((x, i) => {
-        const l = x.status === 'L', sisa = ttSisa(x); if (!l) tSisa += sisa;
+        const l = x.status === 'L'; if (!l) { tSisa += ttSisa(x); tFak += umNum(x.tagihan); }
         h += '<tr class="' + (l ? 'tt-lunas' : '') + '"><td class="c"><input type="checkbox" class="tt-pick" data-id="' + x.id + '"' + (ttSel.has(x.id) ? ' checked' : '') + '></td>' +
-          '<td class="c">' + (i + 1) + '</td><td class="c">' + ttIsoToDmy(x.tglTitip) + '</td><td>' + umEsc(x.sales) + '</td><td class="c">' + umEsc(x.noFaktur) + '</td>' +
-          '<td>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td><td class="c">' + umEsc(x.tglFaktur) + '</td>' +
-          '<td class="r">' + fm(x.tagihan) + '</td><td class="r">' + fm(x.bayar) + '</td><td class="r"><b>' + fm(sisa) + '</b></td>' +
-          '<td class="c"><span class="tt-badge ' + (l ? 'l' : 'b') + '">' + (l ? 'LUNAS' : 'TITIP') + '</span></td>' +
-          '<td class="c">' + (l ? '<input type="date" class="tt-in" data-id="' + x.id + '" data-f="tglLunas" value="' + umEsc(x.tglLunas) + '">' : '') + '</td>' +
-          '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="catatan..." value="' + umEsc(x.catatan) + '"></td></tr>';
+          '<td class="c">' + (i + 1) + '</td><td>' + umEsc(x.sales) + '</td><td class="c">' + umEsc(x.kat || '') + '</td><td class="c">' + umEsc(x.noFaktur) + '</td>' +
+          '<td class="c">' + umEsc(x.tglFaktur) + '</td><td class="c">' + umEsc(x.jt || '') + '</td><td>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td>' +
+          '<td class="r">' + ttFm(x.tagihan) + '</td>' +
+          ttPayCells(x, 0) + ttPayCells(x, 1) + ttPayCells(x, 2) +
+          '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="ket..." value="' + umEsc(x.catatan) + '"></td>' +
+          '<td class="c"><span class="tt-badge ' + (l ? 'l' : 'b') + '">' + (l ? 'LUNAS' : 'TITIP') + '</span>' +
+          (l ? '<br><input type="date" class="tt-in" title="Tgl lunas" data-id="' + x.id + '" data-f="tglLunas" value="' + umEsc(x.tglLunas) + '">' : '') + '</td></tr>';
       });
-      h += '</tbody><tfoot><tr><td colspan="10" class="r">TOTAL SISA BELUM LUNAS (yang tampil)</td><td class="r">' + fm(tSisa) + '</td><td colspan="3"></td></tr></tfoot></table>';
+      h += '</tbody><tfoot><tr><td colspan="9" class="r">TOTAL BELUM LUNAS (yang tampil)</td><td class="r" id="ttFootFak">' + ttFm(tFak) + '</td><td colspan="9" class="r">SISA TAGIHAN: <span id="ttFootSisa">' + ttFm(tSisa) + '</span></td><td colspan="2"></td></tr></tfoot></table>';
       document.getElementById('ttTable').innerHTML = h;
       const nB = ttItems.filter(x => x.status !== 'L').length;
       document.getElementById('ttInfo').textContent = rows.length + ' faktur tampil · ' + nB + ' belum lunas total';
+    }
+    /* update sisa & total di tempat (tanpa render ulang, supaya kursor tidak lepas saat mengetik / Tab) */
+    function ttRefreshSisa(x) {
+      ttPays(x).forEach((q, k) => {
+        const el = document.querySelector('[data-sisa="' + x.id + '-' + k + '"]');
+        if (el) el.textContent = (k === 0 || q.bayar > 0) ? ttFm(ttSisaAt(x, k)) : '';
+      });
+      let tS = 0, tF = 0; ttRows().forEach(r => { if (r.status !== 'L') { tS += ttSisa(r); tF += umNum(r.tagihan); } });
+      const a = document.getElementById('ttFootSisa'), b = document.getElementById('ttFootFak');
+      if (a) a.textContent = ttFm(tS); if (b) b.textContent = ttFm(tF);
     }
     function ttShow() {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -3660,11 +3696,25 @@
       const t = e.target;
       if (t.id === 'ttAll') { ttRows().forEach(x => { if (t.checked) ttSel.add(x.id); else ttSel.delete(x.id); }); ttRender(); return; }
       if (t.classList.contains('tt-pick')) { if (t.checked) ttSel.add(t.dataset.id); else ttSel.delete(t.dataset.id); return; }
-      if (t.classList.contains('tt-in') && t.dataset.f === 'tglLunas') { const x = ttItems.find(y => y.id === t.dataset.id); if (x) { x.tglLunas = t.value; ttSaveSoon(); } }
+      if (!t.classList.contains('tt-in')) return;
+      const x = ttItems.find(y => y.id === t.dataset.id); if (!x) return;
+      if (t.dataset.f === 'tglLunas') { x.tglLunas = t.value; ttSaveSoon(); return; }
+      const m = /^(t[23])(tgl|bayar)$/.exec(t.dataset.f || ''); if (!m) return;
+      x[m[1]] = x[m[1]] || { tgl: '', bayar: 0 };
+      if (m[2] === 'tgl') x[m[1]].tgl = t.value;
+      else { x[m[1]].bayar = parseInt(t.value.replace(/\D/g, ''), 10) || 0; t.value = x[m[1]].bayar ? ttFm(x[m[1]].bayar) : ''; }
+      ttRefreshSisa(x); ttSaveSoon();
+      /* sisa habis -> otomatis LUNAS (tgl lunas = tgl titipan terakhir) */
+      if (x.status !== 'L' && umNum(x.tagihan) > 0 && ttSisa(x) === 0) {
+        const last = ttPays(x).slice().reverse().find(q => q.bayar > 0 && q.tgl);
+        x.status = 'L'; x.tglLunas = (last && last.tgl) || umTodayISO();
+        ttAfterChange(); ttRender(); ttSaveSoon(); pbToast('✔ Sisa tagihan habis — faktur ' + x.noFaktur + ' otomatis LUNAS');
+      }
     });
     ttTableEl.addEventListener('input', e => {
       const t = e.target;
       if (t.classList.contains('tt-in') && t.dataset.f === 'catatan') { const x = ttItems.find(y => y.id === t.dataset.id); if (x) { x.catatan = t.value; ttSaveSoon(); } }
+      if (t.classList.contains('tt-in') && /^t[23]bayar$/.test(t.dataset.f || '')) { const x = ttItems.find(y => y.id === t.dataset.id); if (x) { const k = t.dataset.f.slice(0, 2); x[k] = x[k] || { tgl: '', bayar: 0 }; x[k].bayar = parseInt(t.value.replace(/\D/g, ''), 10) || 0; ttRefreshSisa(x); ttSaveSoon(); } }
     });
     function ttSelected() { const vis = new Set(ttRows().map(x => x.id)); return ttItems.filter(x => ttSel.has(x.id) && vis.has(x.id)); }   /* hanya baris yang sedang tampil */
     document.getElementById('ttLunas').addEventListener('click', async () => {
@@ -3687,9 +3737,19 @@
     });
     document.getElementById('ttExcel').addEventListener('click', () => {
       const rows = ttRows(); if (!rows.length) { pbToast('Tidak ada data untuk disimpan'); return; }
-      const aoa = [['TGL TITIP', 'SALES', 'NO FAKTUR', 'NAMA TOKO', 'ALAMAT', 'TGL FAKTUR', 'TAGIHAN', 'DIBAYAR', 'SISA', 'STATUS', 'TGL LUNAS', 'CATATAN']]
-        .concat(rows.map(x => [ttIsoToDmy(x.tglTitip), x.sales, x.noFaktur, x.toko, x.alamat, x.tglFaktur, umNum(x.tagihan), umNum(x.bayar), ttSisa(x), x.status === 'L' ? 'LUNAS' : 'TITIP', ttIsoToDmy(x.tglLunas), x.catatan]));
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Cek Titip');
+            const h1 = ['Sales', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Total Faktur', 'Titip ke 1', '', '', 'Titip ke 2', '', '', 'Titip Ke 3', '', '', 'Ket', 'Status', 'Tgl Lunas'];
+      const h2 = ['', '', '', '', '', '', '', '', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', '', '', ''];
+      const body = rows.map(x => {
+        const q = ttPays(x), cell = k => [ttIsoToDmy(q[k].tgl), q[k].bayar || (k === 0 ? 0 : ''), (k === 0 || q[k].bayar > 0) ? ttSisaAt(x, k) : ''];
+        return [x.sales, x.kat || '', x.noFaktur, x.tglFaktur, x.jt || '', x.toko, x.alamat, umNum(x.tagihan)].concat(cell(0), cell(1), cell(2), [x.catatan || '', x.status === 'L' ? 'LUNAS' : 'TITIP', ttIsoToDmy(x.tglLunas)]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet([h1, h2].concat(body));
+      const mg = []; for (let c = 0; c < 8; c++) mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } });
+      [8, 11, 14].forEach(c => mg.push({ s: { r: 0, c: c }, e: { r: 0, c: c + 2 } }));
+      [17, 18, 19].forEach(c => mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }));
+      ws['!merges'] = mg;
+      ws['!cols'] = [12, 11, 14, 11, 11, 26, 28, 13, 11, 12, 13, 11, 12, 13, 11, 12, 13, 22, 9, 11].map(w => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cek Titip');
       XLSX.writeFile(wb, 'Cek Titip ' + umTodayISO() + '.xlsx');
     });
 
