@@ -3201,7 +3201,7 @@
       }));
       list.forEach(x => tgPick.delete(x.fk)); tgUpdatePickN();
       umAfterChange(); tgAfterChange();
-      umItems.slice(-list.length).forEach(ttSyncUmItem);
+      umItems.slice(-list.length).forEach(it => ttSyncUmItem(it));
       await umSave();
       arsipSaveTg(tgKind); arsipSaveUm();
       tgRender(); renderTab('lengkap');
@@ -3538,6 +3538,8 @@
     /* Faktur yang Keterangannya TITIP (di Uang Masuk) otomatis disimpan di sini, tetap ada walau Uang Masuk dikosongkan. */
     const TT_DB = 'pjtitip-v1' + DB_SFX, TT_ST = 'pjtitip-data';
     let ttItems = [];
+    let ttDeleted = [];      /* fk faktur yang sengaja dihapus user: tidak ditambahkan ulang otomatis saat reload */
+    let ttLoadOk = false;    /* false bila gagal memuat: penyimpanan diblokir supaya data lama tidak tertimpa */
     const ttSel = new Set();
     function ttOpen() {
       return new Promise((ok, no) => {
@@ -3556,17 +3558,20 @@
         });
         db.close();
         ttItems = (v && Array.isArray(v.items)) ? v.items : [];
-      } catch (e) { console.error('Gagal memuat Cek Titip:', e); }
-      umItems.forEach(it => ttSyncUmItem(it));   /* faktur TITIP yang sudah ada di Uang Masuk ikut tercatat */
+        ttDeleted = (v && Array.isArray(v.deleted)) ? v.deleted : [];
+        ttLoadOk = true;
+      } catch (e) { console.error('Gagal memuat Cek Titip:', e); pbToast('Gagal memuat Cek Titip — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
+      umItems.forEach(it => ttSyncUmItem(it, false, true));   /* faktur TITIP yang sudah ada di Uang Masuk ikut tercatat (kecuali yang sengaja dihapus) */
       ttAfterChange();
     }
     async function ttSave() {
+      if (!ttLoadOk) { console.warn('Cek Titip: simpan dilewati karena data awal gagal dimuat'); return; }
       try {
         const db = await ttOpen();
         try {
           await new Promise((ok, no) => {
             const tx = db.transaction(TT_ST, 'readwrite');
-            tx.objectStore(TT_ST).put({ items: ttItems }, 'latest');
+            tx.objectStore(TT_ST).put({ items: ttItems, deleted: ttDeleted }, 'latest');
             tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
           });
         } finally { db.close(); }
@@ -3578,7 +3583,7 @@
       const n = ttItems.filter(x => x.status !== 'L').length;
       const el = document.getElementById('ttN'); if (el) el.textContent = n || '';
     }
-    const ttIsTitip = k => /TITIP/i.test(String(k || ''));
+    const ttIsTitip = k => /^\s*TITIP\b/i.test(String(k || ''));   /* diawali kata TITIP (mis. "TITIP", "TITIP BCA"); "titipan kemarin" di tengah kalimat tidak dihitung */
     const ttSisa = x => Math.max(0, umNum(x.tagihan) - umNum(x.bayar));
     function ttIsoToDmy(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
 
@@ -3590,12 +3595,15 @@
       else if (p === 0 && k === 'LUNAS') it.ket = '';
     }
     /* Dipanggil tiap item Uang Masuk berubah: ket TITIP -> simpan/perbarui di Cek Titip */
-    function ttSyncUmItem(it, allowRemove) {
+    function ttSyncUmItem(it, allowRemove, fromLoad) {
       if (!it || !it.fk) return;
       const idx = ttItems.findIndex(x => x.fk === it.fk);
-      if (ttIsTitip(it.ket)) {
-        const bayar = umTot(it), tag = umNum(it.tagihan);
+      const bayar = umTot(it), tag = umNum(it.tagihan);
+      const titip = ttIsTitip(it.ket) && !(tag > 0 && bayar >= tag);   /* sudah dibayar penuh = bukan titip lagi */
+      if (titip) {
         if (idx < 0) {
+          const di = ttDeleted.indexOf(it.fk);
+          if (di >= 0) { if (fromLoad) return; ttDeleted.splice(di, 1); }   /* dihapus manual: jangan muncul lagi saat reload; baru muncul lagi bila user mengubah faktur itu */
           ttItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: it.fk, sales: it.sales || '', noFaktur: it.noFaktur || '', toko: it.toko || '', alamat: it.alamat || '',
             tglFaktur: it.tgl || '', tglTitip: umMeta.date || umTodayISO(), tagihan: tag, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', auto: true });
         } else if (ttItems[idx].status !== 'L') {
@@ -3646,7 +3654,7 @@
     }
     document.getElementById('ttTabBtn').addEventListener('click', ttShow);
     document.getElementById('ttView').addEventListener('change', () => { ttSel.clear(); ttRender(); });
-    document.getElementById('ttSearch').addEventListener('input', () => { clearTimeout(ttRender._t); ttRender._t = setTimeout(ttRender, 200); });
+    document.getElementById('ttSearch').addEventListener('input', () => { ttSel.clear(); clearTimeout(ttRender._t); ttRender._t = setTimeout(ttRender, 200); });
     const ttTableEl = document.getElementById('ttTable');
     ttTableEl.addEventListener('change', e => {
       const t = e.target;
@@ -3658,7 +3666,7 @@
       const t = e.target;
       if (t.classList.contains('tt-in') && t.dataset.f === 'catatan') { const x = ttItems.find(y => y.id === t.dataset.id); if (x) { x.catatan = t.value; ttSaveSoon(); } }
     });
-    function ttSelected() { return ttItems.filter(x => ttSel.has(x.id)); }
+    function ttSelected() { const vis = new Set(ttRows().map(x => x.id)); return ttItems.filter(x => ttSel.has(x.id) && vis.has(x.id)); }   /* hanya baris yang sedang tampil */
     document.getElementById('ttLunas').addEventListener('click', async () => {
       const l = ttSelected().filter(x => x.status !== 'L'); if (!l.length) { pbToast('Centang faktur titip yang belum lunas dulu'); return; }
       l.forEach(x => { x.status = 'L'; x.tglLunas = umTodayISO(); }); ttSel.clear();
@@ -3672,7 +3680,9 @@
     document.getElementById('ttDel').addEventListener('click', async () => {
       const l = ttSelected(); if (!l.length) { pbToast('Centang faktur yang mau dihapus dulu'); return; }
       if (!confirm('Hapus ' + l.length + ' faktur dari Cek Titip?\n\nIni tidak menghapus data di tab lain.')) return;
-      ttItems = ttItems.filter(x => !ttSel.has(x.id)); ttSel.clear();
+      const ids = new Set(l.map(x => x.id));
+      l.forEach(x => { if (x.fk && !ttDeleted.includes(x.fk)) ttDeleted.push(x.fk); });
+      ttItems = ttItems.filter(x => !ids.has(x.id)); ttSel.clear();
       ttAfterChange(); ttRender(); await ttSave();
     });
     document.getElementById('ttExcel').addEventListener('click', () => {
