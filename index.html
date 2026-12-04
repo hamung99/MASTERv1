@@ -486,6 +486,14 @@
     :root[data-theme="dark"] .um-btn.active { background:#1f4e8c; color:#fff; }
     @media (max-width: 768px) { .um-btn { width:100%; margin-top:.35rem; } .tabs { width:100%; } .tabs .um-btn { width:calc(50% - .2rem); margin-top:0; } }
     .tabs { align-items:center; gap:.4rem; }
+
+    /* ⚙ menu tab (Belum Bayar, Cek Titip) */
+    .tab-gear { position:relative; display:inline-block; }
+    .gear-dd { display:none; position:absolute; right:0; top:calc(100% + 6px); z-index:300; flex-direction:column; gap:.35rem; padding:.4rem; min-width:170px;
+      background:#fff; border:1px solid #d1d5db; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+    .gear-dd.open { display:flex; }
+    .tabs .gear-dd .um-btn { width:100%; margin:0; justify-content:flex-start; }
+    :root[data-theme="dark"] .gear-dd { background:#161b22; border-color:#30363d; }
     .um-btn { padding-left:.6rem; padding-right:.6rem; }
     @media (min-width: 769px) { .tab-sel { width:128px !important; min-width:0 !important; padding-left:.6rem !important; padding-right:1.5rem !important; text-overflow:ellipsis; } }
 
@@ -731,9 +739,14 @@
         <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
-        <button type="button" class="um-btn" id="bbTabBtn">⏳ Belum Bayar <span class="tab-n" id="bbN"></span></button>
-        <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
+        <div class="tab-gear" id="tabGear">
+          <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
+          <div class="gear-dd" id="gearDd">
+            <button type="button" class="um-btn" id="bbTabBtn">⏳ Belum Bayar <span class="tab-n" id="bbN"></span></button>
+            <button type="button" class="um-btn" id="ttTabBtn">📌 Cek Titip <span class="tab-n" id="ttN"></span></button>
+          </div>
+        </div>
       </div>
       
       <div class="right-controls">
@@ -3944,7 +3957,7 @@
     /* tombol tab lain / Panduan: matikan sorotan tab Belum Bayar */
     document.addEventListener('click', e => {
       const b = e.target.closest('#tabs button, #pgMenuBtn');
-      if (b && b.id !== 'bbTabBtn') document.getElementById('bbTabBtn').classList.remove('active');
+      if (b && b.id !== 'bbTabBtn' && b.id !== 'gearBtn') document.getElementById('bbTabBtn').classList.remove('active');
     }, true);
     document.getElementById('bbView').addEventListener('change', () => { bbSel.clear(); bbRender(); });
     document.getElementById('bbSearch').addEventListener('input', () => { clearTimeout(bbRender._t); bbRender._t = setTimeout(bbRender, 200); });
@@ -4030,6 +4043,26 @@
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Belum Bayar');
       XLSX.writeFile(wb, 'Belum Bayar ' + umTodayISO() + '.xlsx');
     });
+
+
+    /* ⚙ menu: buka/tutup, lencana jumlah, dan sorotan bila salah satu isinya sedang aktif */
+    (function () {
+      const gb = document.getElementById('gearBtn'), dd = document.getElementById('gearDd');
+      const bb = document.getElementById('bbTabBtn'), tt = document.getElementById('ttTabBtn');
+      const close = () => { dd.classList.remove('open'); gb.setAttribute('aria-expanded', 'false'); };
+      gb.addEventListener('click', e => { e.stopPropagation(); const o = dd.classList.toggle('open'); gb.setAttribute('aria-expanded', o); });
+      dd.addEventListener('click', close);
+      document.addEventListener('click', e => { if (!e.target.closest('#tabGear')) close(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      function sync() {
+        gb.classList.toggle('active', bb.classList.contains('active') || tt.classList.contains('active'));
+        const n = (parseInt(document.getElementById('bbN').textContent, 10) || 0) + (parseInt(document.getElementById('ttN').textContent, 10) || 0);
+        document.getElementById('gearN').textContent = n || '';
+      }
+      const mo = new MutationObserver(sync);
+      [bb, tt].forEach(b => mo.observe(b, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }));
+      sync();
+    })();
 
     /* ===================== ARSIP RIWAYAT (Tagihan & Uang Masuk) ===================== */
     /* Daftar hari itu disimpan otomatis ke arsip saat "Kirim ke Uang Masuk" dan "Kosongkan",
