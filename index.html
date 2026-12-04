@@ -906,7 +906,13 @@
           <label>Tanggal tagihan <input type="date" id="tgDate" class="um-date"></label>
           <button type="button" class="pb-btn um-send" id="tgToUm" title="Kirim faktur yang dicentang ke halaman Uang Masuk">💰 Kirim ke Uang Masuk (<span id="tgPickN">0</span>)</button>
           <button type="button" class="pb-btn" id="tgToBb" hidden style="display:none" title="Faktur yang dicentang tapi belum dibayar customer: pindahkan ke tab Belum Bayar (bisa ditagih lagi nanti)">⏳ Kirim ke Belum Bayar (<span id="tgBbN">0</span>)</button>
-          <button type="button" class="pb-btn" id="tgBatalHari" title="Faktur yang dicentang batal HARI INI saja (toko tutup / ditolak / dikirim ulang nanti): pindah ke Belum Bayar tanpa dihitung sebagai tagih. Kalau batal selamanya, batalkan fakturnya di Data Penjualan.">🚫 Batal Hari Ini</button>
+          <span class="tg-printwrap" id="tgBatalWrap">
+            <button type="button" class="pb-btn" id="tgBatalBtn" title="Faktur yang dicentang dibatalkan: pilih batal hari ini saja atau batal selamanya">🚫 Batal ▾</button>
+            <div class="tg-printmenu" id="tgBatalMenu" role="menu" style="display:none;left:0;right:auto;min-width:260px">
+              <button type="button" id="tgBatalHari" role="menuitem"><b>📅 Batal Hari Ini</b><small>Faktur masih berlaku: pindah ke Belum Bayar, tidak dihitung sebagai tagih</small></button>
+              <button type="button" id="tgBatalSelamanya" role="menuitem"><b>🗑 Batal Selamanya</b><small>Faktur dibatalkan: keluar dari Tagihan & Belum Bayar, tidak dihitung di mana pun</small></button>
+            </div>
+          </span>
           <button type="button" class="pb-btn" id="tgFillAll" title="Isi kolom CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong (yang kurang/TITIP diubah manual)">✔ Bayar Penuh Semua (Cash)</button>
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
           <div class="tg-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
@@ -4060,7 +4066,28 @@
       pbToast((temp === true ? '🚫 ' + move.length + ' faktur batal hari ini → Belum Bayar (tidak dihitung sebagai tagih)' : '⏳ ' + move.length + ' faktur dipindah ke Belum Bayar') + (paid.length ? ' · ' + paid.length + ' faktur sudah ada pembayaran, tetap di Tagihan (kirim ke Uang Masuk)' : ''));
     }
     document.getElementById('tgToBb').addEventListener('click', () => tgToBb(false));
-    document.getElementById('tgBatalHari').addEventListener('click', () => tgToBb(true));
+    document.getElementById('tgBatalHari').addEventListener('click', () => { tgBatalMenuShow(false); tgToBb(true); });
+    /* menu tombol Batal: Batal Hari Ini / Batal Selamanya */
+    function tgBatalMenuShow(on) { document.getElementById('tgBatalMenu').style.display = on ? '' : 'none'; }
+    document.getElementById('tgBatalBtn').addEventListener('click', e => { e.stopPropagation(); const m = document.getElementById('tgBatalMenu'); tgBatalMenuShow(m.style.display === 'none'); });
+    document.addEventListener('click', e => { if (!e.target.closest('#tgBatalWrap')) tgBatalMenuShow(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') tgBatalMenuShow(false); });
+    document.getElementById('tgBatalSelamanya').addEventListener('click', async () => {
+      tgBatalMenuShow(false);
+      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      if (!list.length) { pbToast('Centang faktur yang mau dibatalkan dulu di Data Tagihan'); return; }
+      const names = list.slice(0, 6).map(x => '• ' + (x.noFaktur || '') + ' — ' + (x.toko || '') + ' (Rp ' + umFmt(x.tagihan) + ')').join('\n') + (list.length > 6 ? '\n… dan ' + (list.length - 6) + ' lainnya' : '');
+      if (!confirm('⚠ BATAL SELAMANYA ' + list.length + ' faktur?\n\n' + names + '\n\nFaktur dicoret dan tidak dihitung di mana pun (penjualan, tagihan, belum bayar).\nBisa dikembalikan dari tab Pelacak Batal, tapi harus dikirim ulang ke Tagihan.')) return;
+      list.forEach(x => {
+        if (batalMap[x.fk]) return;
+        batalMap[x.fk] = { at: Date.now(), snap: { Tanggal: x.tgl || '', 'No. Faktur': x.noFaktur || '', Customer: x.toko || '', Sales: x.sales || '',
+          Pembayaran: x.tab === 'T' ? 'Tempo' : 'Cash', detail: 'Dibatalkan dari Data Tagihan', nilai: umNum(x.tagihan), total: 0 } };
+      });
+      try { await saveBatal(); } catch (e) { console.error(e); pbToast('⚠ Gagal menyimpan pembatalan permanen'); }
+      ibRefresh();
+      await batalPurgeTagihan();
+      renderTab('lengkap');
+    });
 
     /* Belum Bayar -> Data Tagihan (ditagih lagi) */
     document.getElementById('bbBack').addEventListener('click', async () => {
