@@ -905,7 +905,7 @@
         <div class="pb-bar um-tools" id="tgBar">
           <label>Tanggal tagihan <input type="date" id="tgDate" class="um-date"></label>
           <button type="button" class="pb-btn um-send" id="tgToUm" title="Kirim faktur yang dicentang ke halaman Uang Masuk">💰 Kirim ke Uang Masuk (<span id="tgPickN">0</span>)</button>
-          <button type="button" class="pb-btn" id="tgToBb" title="Faktur yang dicentang tapi belum dibayar customer: pindahkan ke tab Belum Bayar (bisa ditagih lagi nanti)">⏳ Kirim ke Belum Bayar (<span id="tgBbN">0</span>)</button>
+          <button type="button" class="pb-btn" id="tgToBb" hidden style="display:none" title="Faktur yang dicentang tapi belum dibayar customer: pindahkan ke tab Belum Bayar (bisa ditagih lagi nanti)">⏳ Kirim ke Belum Bayar (<span id="tgBbN">0</span>)</button>
           <button type="button" class="pb-btn" id="tgBatalHari" title="Faktur yang dicentang batal HARI INI saja (toko tutup / ditolak / dikirim ulang nanti): pindah ke Belum Bayar tanpa dihitung sebagai tagih. Kalau batal selamanya, batalkan fakturnya di Data Penjualan.">🚫 Batal Hari Ini</button>
           <button type="button" class="pb-btn" id="tgFillAll" title="Isi kolom CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong (yang kurang/TITIP diubah manual)">✔ Bayar Penuh Semua (Cash)</button>
           <button type="button" class="pb-btn" id="tgPayClear" title="Kosongkan kolom CASH & TRANSFER semua faktur yang belum dikirim ke Uang Masuk">↺ Kosongkan Pembayaran</button>
