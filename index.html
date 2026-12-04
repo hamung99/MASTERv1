@@ -432,8 +432,11 @@
     .tt-table tfoot td { font-weight:700; background:rgba(245,158,11,.15); }
     .tt-table thead tr.tt-sub th { top:30px; }
     .tt-table th { text-align:center; }
+    .tt-table td.tt-cek { background:#fde047 !important; color:#111 !important; font-weight:700; }
     .tt-table input.tt-n { min-width:90px; text-align:right; }
     .tt-table td input[type=date].tt-in { min-width:128px; }
+    .tt-table td.tt-umur-red { background:#dc2626 !important; color:#fff !important; font-weight:700; }
+    .tt-age { display:inline-flex; align-items:center; gap:4px; font-size:.82rem; white-space:nowrap; }
     .tt-badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.72rem; font-weight:700; }
     .tt-badge.b { background:#fde68a; color:#92400e; }
     .tt-badge.l { background:#bbf7d0; color:#166534; }
@@ -856,6 +859,7 @@
             <option value="L">Sudah lunas</option>
             <option value="ALL">Semua</option>
           </select>
+          <label class="tt-age" title="Titipan yang umurnya sudah mencapai batas ini diberi warna merah">Merah bila ≥ <input type="number" id="ttAge" min="1" max="999" value="14" style="width:58px"> hari</label>
           <input type="text" id="ttSearch" class="search-box" placeholder="Cari toko / faktur / sales..." autocomplete="off">
           <button type="button" class="pb-btn" id="ttLunas" title="Tandai faktur yang dicentang sebagai sudah dilunasi">✔ Tandai Lunas</button>
           <button type="button" class="pb-btn" id="ttBelum" title="Kembalikan faktur yang dicentang menjadi belum lunas">↺ Kembalikan</button>
@@ -1026,8 +1030,12 @@
               <li>Pilihan tampilan: <i>Belum lunas</i>, <i>Sudah lunas</i>, <i>Semua</i>. Kotak cari bisa dipakai untuk toko, faktur, atau sales.</li>
               <li>Kolom tabel: Sales, Kat Produk, No. Faktur, Tgl Faktur, Tgl Tempo, Customer, Alamat, Total Faktur, lalu <b>Titip ke 1 / 2 / 3</b> (Tgl, Bayar, Sisa Tagihan) dan Ket. <b>Titip ke 1</b> terisi otomatis dari Uang Masuk.</li>
               <li>Bila pelanggan menyicil lagi, isi <b>Tgl</b> dan <b>Bayar</b> di Titip ke 2 / Titip ke 3. Sisa Tagihan dihitung otomatis dan faktur otomatis <b>LUNAS</b> saat sisanya habis.</li>
+              <li>Kolom <b>Umur (hari)</b> = lama sejak titip pertama. Yang sudah mencapai batas (awal 14 hari) diberi warna <b>merah</b>; batasnya bisa diubah di kotak <i>Merah bila ≥ … hari</i> di atas tabel. Faktur yang sudah lunas menampilkan lama sampai lunas, tanpa warna.</li>
               <li><b>📥 Simpan Excel</b> membuat rekap titipan dengan susunan kolom yang sama.</li>
-              <li>Bila keterangan sebuah faktur di Uang Masuk diubah menjadi bukan TITIP, faktur itu otomatis hilang dari Cek Titip.</li>
+              <li>Bila keterangan sebuah faktur di Uang Masuk diubah menjadi bukan TITIP, faktur itu otomatis hilang dari Cek Titip, kecuali sudah punya cicilan ke 2/3 (tidak dihapus) atau jumlah titipnya belum sama dengan Total Faktur.</li>
+              <li>Faktur yang sudah tercatat titip lalu dikirim lagi ke Uang Masuk dan dibayar: pembayarannya otomatis masuk ke <b>Titip ke 2</b>, lalu <b>Titip ke 3</b>. Bila sisa habis, faktur otomatis LUNAS dan riwayat cicilan tetap tersimpan.</li>
+              <li>Kolom <b>Customer berwarna kuning</b> = di Uang Masuk keterangannya sudah <b>LUNAS</b>, tetapi jumlah titip belum sama dengan Total Faktur. Cek manual, lalu isi cicilan yang kurang atau klik <b>✔ Tandai Lunas</b>.</li>
+              <li>Total Faktur di Cek Titip tidak ikut berubah bila kolom Tagihan di Uang Masuk diedit.</li>
             </ul>
           </details>
 
@@ -2817,6 +2825,7 @@
         umRecalc();
       }
       ttSyncUmItem(it);
+      { const kc2 = t.closest('tr').querySelector('[data-f="ket"]'); if (kc2 && kc2 !== t && kc2.value !== (it.ket || '')) kc2.value = it.ket || ''; }   /* sync bisa mengubah ket jadi LUNAS */
       clearTimeout(umPaperEl._t); umPaperEl._t = setTimeout(umSave, 400);
     });
     umPaperEl.addEventListener('change', e => {   /* selesai mengetik: kalau keterangan bukan TITIP lagi, hapus dari Cek Titip */
@@ -3207,7 +3216,7 @@
       }));
       list.forEach(x => tgPick.delete(x.fk)); tgUpdatePickN();
       umAfterChange(); tgAfterChange();
-      umItems.slice(-list.length).forEach(it => ttSyncUmItem(it));
+      umItems.slice(-list.length).forEach(it => ttSyncUmItem(it, false, false, true));   /* true = faktur baru dikirim: bila sudah tercatat titip, masuk ke Titip ke 2/3 */
       await umSave();
       arsipSaveTg(tgKind); arsipSaveUm();
       tgRender(); renderTab('lengkap');
@@ -3600,6 +3609,16 @@
     const ttSisa = x => Math.max(0, umNum(x.tagihan) - ttPaid(x));
     function ttSisaAt(x, k) { const q = ttPays(x); let r = umNum(x.tagihan); for (let i = 0; i <= k; i++) r -= q[i].bayar; return Math.max(0, r); }
     const ttFm = n => Number(n || 0).toLocaleString('id-ID');
+    /* Umur titipan (hari) = hari ini - tgl titip pertama; untuk yang sudah lunas = lama sampai lunas (tidak diberi warna) */
+    let ttAgeLimit = 14;
+    try { const v = parseInt(localStorage.getItem('tt-age-limit' + DB_SFX), 10); if (v > 0) ttAgeLimit = v; } catch (e) {}
+    function ttUmur(x) {
+      const m = String(x.tglTitip || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return null;
+      const st = new Date(+m[1], +m[2] - 1, +m[3]);
+      let en = new Date(); en = new Date(en.getFullYear(), en.getMonth(), en.getDate());
+      if (x.status === 'L') { const n = String(x.tglLunas || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!n) return null; en = new Date(+n[1], +n[2] - 1, +n[3]); }
+      return Math.max(0, Math.round((en - st) / 864e5));
+    }
     function ttIsoToDmy(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
 
     /* Bayar kurang dari tagihan -> TITIP; bayar penuh -> LUNAS (catatan manual tidak ditimpa) */
@@ -3609,24 +3628,58 @@
       else if (p >= t && p > 0) { if (!k || k === 'TITIP') it.ket = 'LUNAS'; }
       else if (p === 0 && k === 'LUNAS') it.ket = '';
     }
-    /* Dipanggil tiap item Uang Masuk berubah: ket TITIP -> simpan/perbarui di Cek Titip */
-    function ttSyncUmItem(it, allowRemove, fromLoad) {
+    const ttIsLunas = k => /^\s*LUNAS\b/i.test(String(k || ''));
+    const ttHist = e => umNum(e.t2 && e.t2.bayar) + umNum(e.t3 && e.t3.bayar) > 0;   /* sudah ada cicilan ke 2/3 */
+    function ttMarkLunas(e, tgl) { e.status = 'L'; e.tglLunas = tgl || umTodayISO(); e.cek = false; }
+    /* Dipanggil tiap item Uang Masuk berubah.
+       - Titip ke 1  : dari item Uang Masuk pertama yang berketerangan TITIP.
+       - Titip ke 2/3: faktur yang sudah tercatat lalu dikirim lagi ke Uang Masuk (isNew) -> pembayarannya masuk ke slot kosong berikutnya.
+       - e.cek       : keterangan di Uang Masuk sudah LUNAS tetapi jumlah titip belum = Total Faktur -> Customer diberi warna kuning (cek manual). */
+    function ttSyncUmItem(it, allowRemove, fromLoad, isNew) {
       if (!it || !it.fk) return;
-      const idx = ttItems.findIndex(x => x.fk === it.fk);
-      const bayar = umTot(it), tag = umNum(it.tagihan);
-      const titip = ttIsTitip(it.ket) && !(tag > 0 && bayar >= tag);   /* sudah dibayar penuh = bukan titip lagi */
-      if (titip) {
-        if (idx < 0) {
+      const idx = ttItems.findIndex(x => x.fk === it.fk), e = idx >= 0 ? ttItems[idx] : null;
+      const bayar = umTot(it), tag = umNum(it.tagihan), isT = ttIsTitip(it.ket), isL = ttIsLunas(it.ket);
+      const kat = it.jenis === 'M' ? 'MINYAK' : 'RUPA2', today = umMeta.date || umTodayISO();
+      let changed = false;
+
+      if (e && isNew && e.status !== 'L' && it.ttk === undefined) {   /* pembayaran lanjutan: cari slot kosong */
+        const k = !umNum(e.t2 && e.t2.bayar) ? 1 : !umNum(e.t3 && e.t3.bayar) ? 2 : 0;
+        if (!k) { pbToast('Cek Titip: Titip ke 1–3 faktur ' + (it.noFaktur || '') + ' sudah terisi semua'); return; }
+        it.ttk = k;
+      }
+      const slot = e ? (it.ttk || 0) : 0;
+
+      if (e && slot > 0) {
+        if (e.status === 'L') { if (isT) it.ket = 'LUNAS'; return; }
+        const key = 't' + (slot + 1), cur = e[key] || {};
+        if (bayar > 0) { if (!(umNum(cur.bayar) === bayar && cur.tgl)) e[key] = { tgl: today, bayar: bayar }; }
+        else e[key] = { tgl: '', bayar: 0 };
+        if (umNum(e.tagihan) > 0 && ttSisa(e) === 0) { ttMarkLunas(e, today); if (!it.ket || isT) it.ket = 'LUNAS'; }   /* sisa habis -> LUNAS, riwayat cicilan tetap */
+        else e.cek = isL;
+        changed = true;
+      } else if (e && e.status === 'L') {
+        return;
+      } else if (isT && !(tag > 0 && bayar >= tag)) {   /* Titip ke 1 */
+        if (!e) {
           const di = ttDeleted.indexOf(it.fk);
           if (di >= 0) { if (fromLoad) return; ttDeleted.splice(di, 1); }   /* dihapus manual: jangan muncul lagi saat reload; baru muncul lagi bila user mengubah faktur itu */
+          const orig = (typeof invTotals !== 'undefined' && invTotals && invTotals.get && invTotals.get(it.fk)) || tag;   /* Total Faktur asli, tidak ikut berubah bila tagihan di Uang Masuk diedit */
           ttItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: it.fk, sales: it.sales || '', noFaktur: it.noFaktur || '', toko: it.toko || '', alamat: it.alamat || '',
-            tglFaktur: it.tgl || '', jt: it.jt || '', kat: it.jenis === 'M' ? 'MINYAK' : 'RUPA2', tglTitip: umMeta.date || umTodayISO(), tagihan: tag, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', t2: { tgl: '', bayar: 0 }, t3: { tgl: '', bayar: 0 }, auto: true });
-        } else if (ttItems[idx].status !== 'L') {
-          Object.assign(ttItems[idx], { tagihan: tag, bayar: bayar, ket: it.ket, jt: it.jt || ttItems[idx].jt || '', kat: it.jenis === 'M' ? 'MINYAK' : 'RUPA2' });
-        } else return;
-      } else if (allowRemove && idx >= 0 && ttItems[idx].status !== 'L' && ttItems[idx].auto) {
-        ttItems.splice(idx, 1);   /* keterangan diubah bukan TITIP lagi */
-      } else return;
+            tglFaktur: it.tgl || '', jt: it.jt || '', kat: kat, tglTitip: today, tagihan: orig, bayar: bayar, ket: it.ket, status: 'B', tglLunas: '', catatan: '', t2: { tgl: '', bayar: 0 }, t3: { tgl: '', bayar: 0 }, cek: false, auto: true });
+        } else {
+          Object.assign(e, { bayar: bayar, ket: it.ket, jt: it.jt || e.jt || '', kat: kat, cek: false });
+          if (umNum(e.tagihan) > 0 && ttSisa(e) === 0 && ttHist(e)) ttMarkLunas(e, today);
+        }
+        changed = true;
+      } else if (e) {                                   /* Titip ke 1: keterangan bukan TITIP lagi / dibayar penuh */
+        e.bayar = bayar;
+        if (isL && ttSisa(e) > 0) { e.cek = true; }      /* LUNAS di Uang Masuk, titip belum = total faktur -> tandai kuning, jangan dihapus */
+        else if (ttHist(e)) { e.cek = false; if (isL && umNum(e.tagihan) > 0 && ttSisa(e) === 0) ttMarkLunas(e, today); }   /* punya riwayat cicilan: jangan dihapus */
+        else if (allowRemove && e.auto) { ttItems.splice(idx, 1); }   /* keterangan diubah bukan TITIP lagi */
+        else { e.cek = false; }
+        changed = true;
+      }
+      if (!changed) return;
       ttAfterChange(); ttSaveSoon();
       if (currentTab === 'titip') ttRender();
     }
@@ -3648,22 +3701,23 @@
     function ttRender() {
       const rows = ttRows();
       let h = '<table class="tt-table"><thead><tr><th rowspan="2"><input type="checkbox" id="ttAll" title="Pilih semua yang tampil"></th><th rowspan="2">NO</th><th rowspan="2">SALES</th><th rowspan="2">KAT PRODUK</th><th rowspan="2">NO. FAKTUR</th><th rowspan="2">TGL FAKTUR</th><th rowspan="2">TGL TEMPO</th><th rowspan="2">CUSTOMER</th><th rowspan="2">ALAMAT</th><th rowspan="2">TOTAL FAKTUR</th>' +
-        '<th colspan="3">TITIP KE 1</th><th colspan="3">TITIP KE 2</th><th colspan="3">TITIP KE 3</th><th rowspan="2">KET</th><th rowspan="2">STATUS</th></tr><tr class="tt-sub">' +
+        '<th colspan="3">TITIP KE 1</th><th colspan="3">TITIP KE 2</th><th colspan="3">TITIP KE 3</th><th rowspan="2">UMUR<br>(HARI)</th><th rowspan="2">KET</th><th rowspan="2">STATUS</th></tr><tr class="tt-sub">' +
         '<th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th><th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th><th>TGL</th><th>BAYAR</th><th>SISA TAGIHAN</th></tr></thead><tbody>';
-      if (!rows.length) h += '<tr><td colspan="21" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada data titip. Faktur dengan keterangan TITIP di tab Uang Masuk akan otomatis masuk ke sini.</td></tr>';
+      if (!rows.length) h += '<tr><td colspan="22" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada data titip. Faktur dengan keterangan TITIP di tab Uang Masuk akan otomatis masuk ke sini.</td></tr>';
       let tSisa = 0, tFak = 0;
       rows.forEach((x, i) => {
         const l = x.status === 'L'; if (!l) { tSisa += ttSisa(x); tFak += umNum(x.tagihan); }
         h += '<tr class="' + (l ? 'tt-lunas' : '') + '"><td class="c"><input type="checkbox" class="tt-pick" data-id="' + x.id + '"' + (ttSel.has(x.id) ? ' checked' : '') + '></td>' +
           '<td class="c">' + (i + 1) + '</td><td>' + umEsc(x.sales) + '</td><td class="c">' + umEsc(x.kat || '') + '</td><td class="c">' + umEsc(x.noFaktur) + '</td>' +
-          '<td class="c">' + umEsc(x.tglFaktur) + '</td><td class="c">' + umEsc(x.jt || '') + '</td><td>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td>' +
+          '<td class="c">' + umEsc(x.tglFaktur) + '</td><td class="c">' + umEsc(x.jt || '') + '</td><td' + (x.cek && !l ? ' class="tt-cek" title="Di Uang Masuk sudah LUNAS, tetapi jumlah titip belum sama dengan Total Faktur — cek manual"' : '') + '>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td>' +
           '<td class="r">' + ttFm(x.tagihan) + '</td>' +
           ttPayCells(x, 0) + ttPayCells(x, 1) + ttPayCells(x, 2) +
+          (() => { const u = ttUmur(x), red = !l && u !== null && u >= ttAgeLimit; return '<td class="c' + (red ? ' tt-umur-red' : '') + '"' + (red ? ' title="Sudah ' + u + ' hari sejak titip pertama"' : '') + '>' + (u === null ? '' : u) + '</td>'; })() +
           '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="ket..." value="' + umEsc(x.catatan) + '"></td>' +
           '<td class="c"><span class="tt-badge ' + (l ? 'l' : 'b') + '">' + (l ? 'LUNAS' : 'TITIP') + '</span>' +
           (l ? '<br><input type="date" class="tt-in" title="Tgl lunas" data-id="' + x.id + '" data-f="tglLunas" value="' + umEsc(x.tglLunas) + '">' : '') + '</td></tr>';
       });
-      h += '</tbody><tfoot><tr><td colspan="9" class="r">TOTAL BELUM LUNAS (yang tampil)</td><td class="r" id="ttFootFak">' + ttFm(tFak) + '</td><td colspan="9" class="r">SISA TAGIHAN: <span id="ttFootSisa">' + ttFm(tSisa) + '</span></td><td colspan="2"></td></tr></tfoot></table>';
+      h += '</tbody><tfoot><tr><td colspan="9" class="r">TOTAL BELUM LUNAS (yang tampil)</td><td class="r" id="ttFootFak">' + ttFm(tFak) + '</td><td colspan="9" class="r">SISA TAGIHAN: <span id="ttFootSisa">' + ttFm(tSisa) + '</span></td><td colspan="3"></td></tr></tfoot></table>';
       document.getElementById('ttTable').innerHTML = h;
       const nB = ttItems.filter(x => x.status !== 'L').length;
       document.getElementById('ttInfo').textContent = rows.length + ' faktur tampil · ' + nB + ' belum lunas total';
@@ -3689,6 +3743,8 @@
       ttRender();
     }
     document.getElementById('ttTabBtn').addEventListener('click', ttShow);
+    (function () { const el = document.getElementById('ttAge'); el.value = ttAgeLimit;
+      el.addEventListener('input', () => { const v = parseInt(el.value, 10); if (!(v > 0)) return; ttAgeLimit = v; try { localStorage.setItem('tt-age-limit' + DB_SFX, String(v)); } catch (e) {} ttRender(); }); })();
     document.getElementById('ttView').addEventListener('change', () => { ttSel.clear(); ttRender(); });
     document.getElementById('ttSearch').addEventListener('input', () => { ttSel.clear(); clearTimeout(ttRender._t); ttRender._t = setTimeout(ttRender, 200); });
     const ttTableEl = document.getElementById('ttTable');
@@ -3707,7 +3763,7 @@
       /* sisa habis -> otomatis LUNAS (tgl lunas = tgl titipan terakhir) */
       if (x.status !== 'L' && umNum(x.tagihan) > 0 && ttSisa(x) === 0) {
         const last = ttPays(x).slice().reverse().find(q => q.bayar > 0 && q.tgl);
-        x.status = 'L'; x.tglLunas = (last && last.tgl) || umTodayISO();
+        x.status = 'L'; x.cek = false; x.tglLunas = (last && last.tgl) || umTodayISO();
         ttAfterChange(); ttRender(); ttSaveSoon(); pbToast('✔ Sisa tagihan habis — faktur ' + x.noFaktur + ' otomatis LUNAS');
       }
     });
@@ -3737,18 +3793,18 @@
     });
     document.getElementById('ttExcel').addEventListener('click', () => {
       const rows = ttRows(); if (!rows.length) { pbToast('Tidak ada data untuk disimpan'); return; }
-            const h1 = ['Sales', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Total Faktur', 'Titip ke 1', '', '', 'Titip ke 2', '', '', 'Titip Ke 3', '', '', 'Ket', 'Status', 'Tgl Lunas'];
-      const h2 = ['', '', '', '', '', '', '', '', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', '', '', ''];
+            const h1 = ['Sales', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Total Faktur', 'Titip ke 1', '', '', 'Titip ke 2', '', '', 'Titip Ke 3', '', '', 'Umur (hari)', 'Ket', 'Status', 'Tgl Lunas'];
+      const h2 = ['', '', '', '', '', '', '', '', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', 'Tgl', 'Bayar', 'Sisa Tagihan', '', '', '', ''];
       const body = rows.map(x => {
         const q = ttPays(x), cell = k => [ttIsoToDmy(q[k].tgl), q[k].bayar || (k === 0 ? 0 : ''), (k === 0 || q[k].bayar > 0) ? ttSisaAt(x, k) : ''];
-        return [x.sales, x.kat || '', x.noFaktur, x.tglFaktur, x.jt || '', x.toko, x.alamat, umNum(x.tagihan)].concat(cell(0), cell(1), cell(2), [x.catatan || '', x.status === 'L' ? 'LUNAS' : 'TITIP', ttIsoToDmy(x.tglLunas)]);
+        return [x.sales, x.kat || '', x.noFaktur, x.tglFaktur, x.jt || '', x.toko, x.alamat, umNum(x.tagihan)].concat(cell(0), cell(1), cell(2), [ttUmur(x) === null ? '' : ttUmur(x), ((x.catatan || '') + (x.cek && x.status !== 'L' ? ((x.catatan ? ' · ' : '') + 'CEK: UM sudah LUNAS, titip belum = total faktur') : '')), x.status === 'L' ? 'LUNAS' : 'TITIP', ttIsoToDmy(x.tglLunas)]);
       });
       const ws = XLSX.utils.aoa_to_sheet([h1, h2].concat(body));
       const mg = []; for (let c = 0; c < 8; c++) mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } });
       [8, 11, 14].forEach(c => mg.push({ s: { r: 0, c: c }, e: { r: 0, c: c + 2 } }));
-      [17, 18, 19].forEach(c => mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }));
+      [17, 18, 19, 20].forEach(c => mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }));
       ws['!merges'] = mg;
-      ws['!cols'] = [12, 11, 14, 11, 11, 26, 28, 13, 11, 12, 13, 11, 12, 13, 11, 12, 13, 22, 9, 11].map(w => ({ wch: w }));
+      ws['!cols'] = [12, 11, 14, 11, 11, 26, 28, 13, 11, 12, 13, 11, 12, 13, 11, 12, 13, 11, 22, 9, 11].map(w => ({ wch: w }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cek Titip');
       XLSX.writeFile(wb, 'Cek Titip ' + umTodayISO() + '.xlsx');
     });
