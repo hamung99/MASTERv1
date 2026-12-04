@@ -897,6 +897,7 @@
           <button type="button" class="pb-btn danger" id="bbDel">Hapus terpilih</button>
           <div class="pb-info" id="bbInfo"></div>
         </div>
+        <h3 class="bb-title" style="margin:10px 4px 6px;font-size:16px;font-weight:700">Data Belum Bayar</h3>
         <div class="table-wrapper"><div id="bbTable"></div></div>
       </div>
 
@@ -3910,6 +3911,7 @@
       let n = new Date(); n = new Date(n.getFullYear(), n.getMonth(), n.getDate());
       return Math.max(0, Math.round((n - d) / 864e5));
     }
+    function bbDates(x) { return (Array.isArray(x.dates) && x.dates.length) ? x.dates : (x.tglBB ? [x.tglBB] : []); }
     function bbRows() {
       const view = document.getElementById('bbView').value, q = document.getElementById('bbSearch').value.trim().toLowerCase();
       return bbItems.filter(x => (view === 'ALL' || (x.tab === 'T' ? 'T' : 'D') === view) &&
@@ -3922,8 +3924,8 @@
     }
     function bbRender() {
       const rows = bbRows();
-      let h = '<table class="tt-table"><thead><tr><th><input type="checkbox" id="bbAll" title="Pilih semua yang tampil"></th><th>NO</th><th>SALES</th><th>JENIS</th><th>KAT PRODUK</th><th>NO. FAKTUR</th><th>TGL FAKTUR</th><th>TGL TEMPO</th><th>CUSTOMER</th><th>ALAMAT</th><th>TAGIHAN</th><th>TGL BELUM BAYAR</th><th>UMUR FAKTUR<br>(HARI)</th><th>DITAGIH<br>(KALI)</th><th>CATATAN</th></tr></thead><tbody>';
-      if (!rows.length) h += '<tr><td colspan="15" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada faktur belum bayar. Di tab Cetak Tagihan, centang faktur yang belum dibayar customer, lalu klik "Kirim ke Belum Bayar".</td></tr>';
+      let h = '<table class="tt-table"><thead><tr><th><input type="checkbox" id="bbAll" title="Pilih semua yang tampil"></th><th>NO</th><th>SALES</th><th>JENIS</th><th>KAT PRODUK</th><th>NO. FAKTUR</th><th>TGL FAKTUR</th><th>TGL TEMPO</th><th>CUSTOMER</th><th>ALAMAT</th><th>TAGIHAN</th><th>TGL TAGIHAN 1</th><th>TGL TAGIH 2</th><th>TGL TAGIH 3</th><th>UMUR FAKTUR<br>(HARI)</th><th>CATATAN</th></tr></thead><tbody>';
+      if (!rows.length) h += '<tr><td colspan="16" class="c" style="padding:14px;color:#6b7280;font-style:italic">Belum ada faktur belum bayar. Di tab Cetak Tagihan, centang faktur yang belum dibayar customer, lalu klik "Kirim ke Belum Bayar".</td></tr>';
       let tot = 0;
       rows.forEach((x, i) => {
         tot += umNum(x.tagihan);
@@ -3933,12 +3935,13 @@
           '<td class="c">' + (x.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td><td class="c">' + umEsc(x.noFaktur) + '</td>' +
           '<td class="c">' + umEsc(x.tgl) + '</td><td class="c">' + umEsc(x.jt || '') + '</td>' +
           '<td>' + umEsc(x.toko) + '</td><td>' + umEsc(x.alamat) + '</td>' +
-          '<td class="r">' + bbFm(x.tagihan) + '</td><td class="c">' + ttIsoToDmy(x.tglBB) + '</td>' +
+          '<td class="r">' + bbFm(x.tagihan) + '</td><td class="c">' + ttIsoToDmy(bbDates(x)[0] || '') + '</td>' +
+          '<td class="c">' + ttIsoToDmy(bbDates(x)[1] || '') + '</td>' +
+          '<td class="c' + (kali >= 3 ? ' tt-umur-red' : '') + '"' + (kali >= 3 ? ' title="Sudah ' + kali + ' kali ditagih tapi belum bayar"' : '') + '>' + ttIsoToDmy(bbDates(x)[2] || '') + '</td>' +
           '<td class="c">' + (u === null ? '' : u) + '</td>' +
-          '<td class="c' + (kali >= 3 ? ' tt-umur-red' : '') + '"' + (kali >= 3 ? ' title="Sudah ' + kali + ' kali ditagih tapi belum bayar"' : '') + '>' + kali + '</td>' +
           '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="mis. toko tutup / janji bayar Jumat" value="' + umEsc(x.catatan || '') + '"></td></tr>';
       });
-      h += '</tbody><tfoot><tr><td colspan="10" class="r">TOTAL BELUM BAYAR (yang tampil)</td><td class="r">' + bbFm(tot) + '</td><td colspan="4"></td></tr></tfoot></table>';
+      h += '</tbody><tfoot><tr><td colspan="10" class="r">TOTAL BELUM BAYAR (yang tampil)</td><td class="r">' + bbFm(tot) + '</td><td colspan="5"></td></tr></tfoot></table>';
       document.getElementById('bbTable').innerHTML = h;
       document.getElementById('bbInfo').textContent = rows.length + ' faktur tampil · ' + bbItems.length + ' belum bayar total';
       bbUpdatePickN();
@@ -3981,7 +3984,7 @@
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fk: x.fk, tab: x.tab === 'T' ? 'T' : 'D',
           sales: x.sales || '', noFaktur: x.noFaktur || '', toko: x.toko || '', alamat: x.alamat || '',
           tgl: x.tgl || '', jt: x.jt || '', tagihan: umNum(x.tagihan), jenis: x.jenis || 'R', drop: x.drop || '',
-          tglBB: today, kali: (umNum(x.bbKali) || 0) + 1, catatan: x.ket || ''
+          tglBB: today, dates: (Array.isArray(x.bbDates) ? x.bbDates : []).concat(today).slice(-3), kali: (umNum(x.bbKali) || 0) + 1, catatan: x.ket || ''
         });
         tgPick.delete(x.fk);
       });
@@ -4014,7 +4017,7 @@
       ok.forEach(x => {
         const k = x.tab === 'T' ? 'T' : 'D'; kinds.add(k);
         tgItems.push({ fk: x.fk, tab: k, sales: x.sales, noFaktur: x.noFaktur, toko: x.toko, alamat: x.alamat, tgl: x.tgl, jt: x.jt,
-          tagihan: x.tagihan, jenis: x.jenis, drop: x.drop || '', ket: x.catatan || '', bbKali: umNum(x.kali) || 1 });
+          tagihan: x.tagihan, jenis: x.jenis, drop: x.drop || '', ket: x.catatan || '', bbKali: umNum(x.kali) || 1, bbDates: bbDates(x).slice() });
         if (tgMeta.del) delete tgMeta.del[x.fk];
       });
       const gone = new Set(ok.map(x => x.fk));
@@ -4035,11 +4038,11 @@
     document.getElementById('bbExcel').addEventListener('click', () => {
       const rows = bbRows(); if (!rows.length) { pbToast('Tidak ada data untuk disimpan'); return; }
       if (typeof XLSX === 'undefined') { pbToast('Library Excel belum termuat (cek koneksi internet)'); return; }
-      const head = ['Sales', 'Jenis', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Tagihan', 'Tgl Belum Bayar', 'Umur Faktur (hari)', 'Ditagih (kali)', 'Catatan'];
-      const body = rows.map(x => { const u = bbUmurFaktur(x); return [x.sales, x.tab === 'T' ? 'TEMPO' : 'CASH', x.jenis === 'M' ? 'MINYAK' : 'RUPA2', x.noFaktur, x.tgl, x.jt || '', x.toko, x.alamat, umNum(x.tagihan), ttIsoToDmy(x.tglBB), u === null ? '' : u, umNum(x.kali) || 1, x.catatan || '']; });
-      body.push(['', '', '', '', '', '', '', 'TOTAL', rows.reduce((a, x) => a + umNum(x.tagihan), 0), '', '', '', '']);
+      const head = ['Sales', 'Jenis', 'Kat Produk', 'No. Faktur', 'Tgl Faktur', 'Tgl Tempo', 'Customer', 'Alamat', 'Tagihan', 'Tgl Tagihan 1', 'Tgl Tagih 2', 'Tgl Tagih 3', 'Umur Faktur (hari)', 'Catatan'];
+      const body = rows.map(x => { const u = bbUmurFaktur(x); return [x.sales, x.tab === 'T' ? 'TEMPO' : 'CASH', x.jenis === 'M' ? 'MINYAK' : 'RUPA2', x.noFaktur, x.tgl, x.jt || '', x.toko, x.alamat, umNum(x.tagihan), ttIsoToDmy(bbDates(x)[0] || ''), ttIsoToDmy(bbDates(x)[1] || ''), ttIsoToDmy(bbDates(x)[2] || ''), u === null ? '' : u, x.catatan || '']; });
+      body.push(['', '', '', '', '', '', '', 'TOTAL', rows.reduce((a, x) => a + umNum(x.tagihan), 0), '', '', '', '', '']);
       const ws = XLSX.utils.aoa_to_sheet([head].concat(body));
-      ws['!cols'] = [12, 8, 11, 14, 11, 11, 26, 28, 13, 14, 12, 10, 30].map(w => ({ wch: w }));
+      ws['!cols'] = [12, 8, 11, 14, 11, 11, 26, 28, 13, 14, 14, 14, 12, 30].map(w => ({ wch: w }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Belum Bayar');
       XLSX.writeFile(wb, 'Belum Bayar ' + umTodayISO() + '.xlsx');
     });
