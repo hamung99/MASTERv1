@@ -1299,9 +1299,12 @@
     });
 
     const fileInput = document.getElementById('fileInput');
-    fileInput.addEventListener('change', () => {
-      handleFiles(fileInput.files);
+    fileInput.addEventListener('change', async () => {
+      const files = Array.from(fileInput.files);   /* salin dulu: mengosongkan input ikut mengosongkan FileList asli */
       fileInput.value = '';
+      if (!files.length) return;
+      try { await window.libsReady; } catch (e) {}   /* pastikan XLSX sudah siap */
+      await handleFiles(files);
     });
 
     // Event untuk Search Box Global
@@ -1409,7 +1412,7 @@
     }
 
     function removeFile(name) {
-      if (!confirm('Hapus data dari file "' + name + '"?')) return;
+      if (!confirm('Hapus SELURUH data dari file berikut?\n\n' + name + '\n\nKalau hanya ingin menghapus satu bulan, pakai Menu > Hapus Data.')) return;
       filesMap.delete(name);
       renderFileListMenu();
       processAllFiles();
@@ -1512,7 +1515,7 @@
       for (const name of filesMap.keys()) {
         html += '<div class="file-row">' +
           '<span class="fname" title="' + pe(name) + '">📄 ' + pe(name) + '</span>' +
-          '<button class="del-btn" title="Hapus data bulan ini" data-name="' + pe(name) + '">×</button>' +
+          '<button class="del-btn" title="Hapus seluruh file" data-name="' + pe(name) + '">×</button>' +
           '</div>';
       }
       el.innerHTML = html;
