@@ -535,7 +535,7 @@
         Promise.resolve(exportFile()).then(done, done);
       };
     }
-    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:10001;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;max-width:calc(100vw - 20px);padding:.55rem .85rem;border-radius:10px;color:#fff;font:600 .85rem system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);background:' + (kind === 'sore' ? '#e65100' : '#0d47a1');
+    b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10001;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;max-width:calc(100vw - 20px);padding:.55rem .85rem;border-radius:10px;color:#fff;font:600 .85rem system-ui,sans-serif;border:2px solid #fff;box-shadow:0 8px 28px rgba(0,0,0,.45);background:' + (kind === 'sore' ? '#e65100' : '#2e7d32');
     document.getElementById('lbRemindMsg').textContent = msg;
     var lt = document.getElementById('lbRemindLater'); lt.textContent = laterLabel;
     lt.onclick = function () { if (kind === 'sore') lsSet(K_SNZ, String(Date.now() + 30 * 60000)); hideRemind(); };
