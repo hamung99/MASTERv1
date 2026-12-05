@@ -2767,9 +2767,9 @@
       else if (ready) act = '<div style="padding:8px;background:#eff6ff;border:1px solid #93c5fd;border-radius:6px">✔ Sudah siap ditagih ulang di Cetak Tagihan ' + tabNm + ' dengan nilai <b>' + fm(I.sisa) + '</b>.</div>' +
         '<div style="margin-top:8px"><button type="button" class="pb-btn" id="stGo">📋 Buka Cetak Tagihan ' + tabNm + '</button></div>';
       else if (canRebill) act = '<div style="padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:8px">Faktur akan ditagih lagi di <b>Cetak Tagihan ' + tabNm + '</b> dengan nilai <b>' + fm(I.sisa) + '</b> (semula ' + fm(I.awal) + '). Kolom pembayaran dikosongkan. Pembayaran lama tetap tersimpan di Cek Titip.</div>' +
-        '<button type="button" class="pb-btn" id="stRebill">↻ Tagih lagi ' + fm(I.sisa) + ' → Cetak Tagihan ' + tabNm + '</button>';
+        '<button type="button" class="pb-btn" id="stRebill" style="font-size:1.05rem;font-weight:600;padding:10px 18px;border-radius:8px">↻ Tagih lagi <b style="font-size:1.12em">' + fm(I.sisa) + '</b> → Cetak Tagihan ' + tabNm + '</button>';
       else if (!I.tg && !bbSet.has(fk) && I.te && I.sisa > 0) act = '<div style="padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:8px">Faktur sudah dibayar sebagian dan belum ada di Data Tagihan. Akan dikirim ke <b>Cetak Tagihan ' + (kindSend === 'T' ? 'Tempo' : 'Cash') + '</b> dengan nilai <b>' + fm(I.sisa) + '</b>.</div>' +
-        '<button type="button" class="pb-btn" id="stSend">↻ Tagih lagi ' + fm(I.sisa) + ' → Cetak Tagihan ' + (kindSend === 'T' ? 'Tempo' : 'Cash') + '</button>';
+        '<button type="button" class="pb-btn" id="stSend" style="font-size:1.05rem;font-weight:600;padding:10px 18px;border-radius:8px">↻ Tagih lagi <b style="font-size:1.12em">' + fm(I.sisa) + '</b> → Cetak Tagihan ' + (kindSend === 'T' ? 'Tempo' : 'Cash') + '</button>';
       else act = '<div style="padding:8px;background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px">Faktur ini ada di Belum Bayar. Untuk menagih lagi, kirim kembali dari tab Belum Bayar.</div>';
       m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(620px,100%);max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
         '<div style="padding:12px 16px;border-bottom:1px solid #ddd"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:1.05rem">Faktur ' + pe(I.f['No. Faktur']) + '</b><button type="button" class="pb-btn" id="stX" style="margin-left:auto">✕ Tutup</button></div>' +
@@ -3974,6 +3974,7 @@
           (() => { const u = ttUmur(x), red = !l && u !== null && u >= ttAgeLimit; return '<td class="c' + (red ? ' tt-umur-red' : '') + '"' + (red ? ' title="Sudah ' + u + ' hari sejak titip pertama"' : '') + '>' + (u === null ? '' : u) + '</td>'; })() +
           '<td><input class="tt-in" data-id="' + x.id + '" data-f="catatan" placeholder="ket..." value="' + umEsc(x.catatan) + '"></td>' +
           '<td class="c"><span class="tt-badge ' + (l ? 'l' : 'b') + '">' + (l ? 'LUNAS' : 'TITIP') + '</span>' +
+          (l ? '' : '<br><button type="button" class="tt-tagih" data-fk="' + umEsc(x.fk) + '" title="Tagih lagi sisa titipan: kirim ke Cetak Tagihan" style="margin-top:4px;font-size:.72rem;font-weight:700;padding:2px 7px;border:1px solid #93c5fd;border-radius:5px;background:#eff6ff;color:#1d4ed8;cursor:pointer;white-space:nowrap">🖨 Tagih lagi</button>') +
           (l ? '<br><input type="date" class="tt-in" title="Tgl lunas" data-id="' + x.id + '" data-f="tglLunas" value="' + umEsc(x.tglLunas) + '">' : '') + '</td></tr>';
       });
       h += '</tbody><tfoot><tr><td colspan="9" class="r">TOTAL BELUM LUNAS (yang tampil)</td><td class="r" id="ttFootFak">' + ttFm(tFak) + '</td><td colspan="9" class="r">SISA TAGIHAN: <span id="ttFootSisa">' + ttFm(tSisa) + '</span></td><td colspan="3"></td></tr></tfoot></table>';
@@ -4007,6 +4008,11 @@
     document.getElementById('ttView').addEventListener('change', () => { ttSel.clear(); ttRender(); });
     document.getElementById('ttSearch').addEventListener('input', () => { ttSel.clear(); clearTimeout(ttRender._t); ttRender._t = setTimeout(ttRender, 200); });
     const ttTableEl = document.getElementById('ttTable');
+    ttTableEl.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('.tt-tagih'); if (!b) return;
+      if (!allData.some(r => fkey(r) === b.dataset.fk)) { pbToast('Data penjualan faktur ini tidak ditemukan — muat data penjualan dulu'); return; }
+      stOpen(b.dataset.fk);
+    });
     ttTableEl.addEventListener('change', e => {
       const t = e.target;
       if (t.id === 'ttAll') { ttRows().forEach(x => { if (t.checked) ttSel.add(x.id); else ttSel.delete(x.id); }); ttRender(); return; }
