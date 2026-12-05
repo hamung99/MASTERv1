@@ -866,6 +866,10 @@
     td.tj-kuning.tj-half { background:#fef9c3 !important; font-weight:500; }
     :root[data-theme="dark"] td.tj-merah.tj-half { background:#3a1818 !important; }
     :root[data-theme="dark"] td.tj-kuning.tj-half { background:#3a3010 !important; }
+    /* Warna Tgl Tempo (kuning/merah) dinetralkan: terlalu ramai. Keterangan hari lewat tetap muncul saat kursor diarahkan (tooltip). */
+    td.tj-merah, td.tj-kuning, td.tj-merah.tj-half, td.tj-kuning.tj-half,
+    :root[data-theme="dark"] td.tj-merah, :root[data-theme="dark"] td.tj-kuning,
+    :root[data-theme="dark"] td.tj-merah.tj-half, :root[data-theme="dark"] td.tj-kuning.tj-half { background:transparent !important; color:inherit !important; font-weight:inherit !important; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
