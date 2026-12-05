@@ -820,6 +820,14 @@
     td.tf-titip-fk { background:#fce4ec !important; }
     :root[data-theme="dark"] td.tf-titip-fk { background:#4a1d2e !important; }
     tr.row-batal td.tf-titip-fk { background:#f3f4f6 !important; }
+    /* Tgl Tempo menurut jatuh tempo: merah = lewat 20 hari atau lebih, kuning = jatuh tempo hari ini sampai lewat 19 hari */
+    td.tj-merah { background:#fecaca !important; color:#991b1b; font-weight:700; }
+    td.tj-kuning { background:#fef08a !important; color:#854d0e; font-weight:600; }
+    :root[data-theme="dark"] td.tj-merah { background:#5b1a1a !important; color:#fecaca; }
+    :root[data-theme="dark"] td.tj-kuning { background:#4d3f0a !important; color:#fde68a; }
+    tr.row-batal td.tj-merah, tr.row-batal td.tj-kuning { background:#f3f4f6 !important; }
+    /* Tombol Kirim ke Tagihan: tidak bisa diklik saat belum ada faktur yang dicentang */
+    button.btn-cyber:disabled, button.btn-cyber:disabled:hover { opacity:.45; cursor:not-allowed; transform:none; box-shadow:none; animation:none !important; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -1006,8 +1014,8 @@
             <option value="MINYAK">Minyak Fitri</option>
             <option value="RUPA">Rupa-Rupa</option>
           </select>
-          <button type="button" class="btn-cyber btn-cash" id="umSendC" title="Kirim faktur CASH yang dicentang ke Data Tagihan Cash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Kirim ke Tagihan Cash (<span id="umPickNC">0</span>)</span></button>
-          <button type="button" class="btn-cyber" id="umSendT" title="Kirim faktur TEMPO yang dicentang ke Data Tagihan Tempo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Kirim ke Tagihan Tempo (<span id="umPickNT">0</span>)</span></button>
+          <button type="button" class="btn-cyber btn-cash" id="umSendC" disabled title="Kirim faktur CASH yang dicentang ke Data Tagihan Cash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Kirim ke Tagihan Cash (<span id="umPickNC">0</span>)</span></button>
+          <button type="button" class="btn-cyber" id="umSendT" disabled title="Kirim faktur TEMPO yang dicentang ke Data Tagihan Tempo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Kirim ke Tagihan Tempo (<span id="umPickNT">0</span>)</span></button>
           <button type="button" class="pb-btn" id="umPickClear">Kosongkan centang</button>
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
@@ -2140,13 +2148,23 @@
         }
         const kat = MINYAK_RE.test(String(r.Produk || '')) ? 'MINYAK' : 'RUPA-RUPA';
         html += '<td class="center">' + (show ? pe(r.Tanggal) : '') + '</td>';
-        html += '<td class="center">' + (show ? pe(tglTempoOf(r)) : '') + '</td>';
+        let tjCls = '', tjTip = '';
+        if (show && !batalMap[fk]) {
+          const tj = tglTempoOf(r), mj = tj.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
+          if (mj) {
+            const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const lewat = Math.round((t0 - new Date(2000 + +mj[3], +mj[2] - 1, +mj[1])) / 86400000);
+            if (lewat >= 20) { tjCls = ' tj-merah'; tjTip = 'Lewat jatuh tempo ' + lewat + ' hari'; }
+            else if (lewat >= 0) { tjCls = ' tj-kuning'; tjTip = lewat === 0 ? 'Jatuh tempo hari ini' : 'Lewat jatuh tempo ' + lewat + ' hari'; }
+          }
+        }
+        html += '<td class="center' + tjCls + '"' + (tjTip ? ' title="' + tjTip + '"' : '') + '>' + (show ? pe(tglTempoOf(r)) : '') + '</td>';
         const isPin = show && fk && !batalMap[fk] && !umSet.has(fk) && !tgSet.has(fk) && !bbSet.has(fk) && stPartial(fk);
         html += '<td class="center' + (show && invKind[fk] === 'NOL' ? ' fk-nol' : '') + (show && fk ? ' fk-link' : '') + (isPin ? ' tf-titip-fk' : '') + '"' + (show && fk ? ' data-fk="' + pe(fk) + '" title="Klik: lihat detail / batalkan faktur atau item"' : '') + '>' + (show ? pe(r['No. Faktur']) + (fk && catatanMap[fk] ? ' <span title="' + pe(catatanMap[fk].text) + '">📝</span>' : '') : '') + '</td>';
         html += '<td class="col-customer">' + (show ? pe(r.Customer) : '') + '</td>';
         html += '<td class="col-alamat">' + (show ? pe(r.Alamat) : '') + '</td>';
         html += '<td class="center' + (show ? ' ln' : '') + '">' + (show ? kat : '') + '</td>';
-        html += '<td class="num' + (show ? ' total-faktur-cell' : '') + (isPin ? ' tf-titip' : '') + '">' + totTxt + '</td>';
+        html += '<td class="num' + (show ? ' total-faktur-cell' : '') + (isPin ? ' tf-titip' : '') + '"' + (isPin ? ' title="Sudah ada titip (Cek Titip), sisa belum lunas"' : '') + '>' + totTxt + '</td>';
         html += '<td class="center">' + (show ? pe(r.Pembayaran) : '') + '</td>';
         html += '<td class="col-produk ln">' + pe(r.Produk) + '</td>';
         html += '<td class="center ln">' + formatNum(ibQ(r)) + '</td>';
@@ -2867,6 +2885,8 @@
       umPick.forEach(fk => { if (isTempoFk(fk)) t++; else c++; });
       document.getElementById('umPickNT').textContent = t;
       document.getElementById('umPickNC').textContent = c;
+      document.getElementById('umSendT').disabled = t === 0;
+      document.getElementById('umSendC').disabled = c === 0;
       document.getElementById('umSendT').classList.toggle('um-blink', t > 0);
       document.getElementById('umSendC').classList.toggle('um-blink', c > 0);
     }
