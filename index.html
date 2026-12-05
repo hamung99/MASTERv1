@@ -519,7 +519,7 @@
     }
 
     /* === Centang kirim ke Uang Masuk (Data Lengkap) === */
-    th.um-chk, td.um-chk { width:34px; min-width:34px; text-align:center; padding:.2rem .3rem; }
+    th.um-chk, td.um-chk { width:54px; min-width:54px; text-align:center; padding:.2rem .3rem; }
     .um-chk input { cursor:pointer; width:15px; height:15px; }
     .um-st { background:none; border:0; cursor:pointer; font-size:inherit; line-height:1; padding:2px 4px; border-radius:6px; }
     .um-st:hover { background:rgba(37,99,235,.15); }
@@ -1958,7 +1958,7 @@
           umc = umSet.has(fk) ? stBtn('💰', 'Sudah ada di Uang Masuk')
               : tgSet.has(fk) ? stBtn('📋', 'Sudah ada di Data Tagihan')
               : bbSet.has(fk) ? stBtn('⏳', 'Ada di tab Belum Bayar')
-              : '<input type="checkbox" class="um-pick" data-fk="' + pe(fk) + '"' + (umPick.has(fk) ? ' checked' : '') + '>';
+              : (stPartial(fk) ? stBtn('📌', 'Sudah bayar sebagian (Cek Titip), sisa belum lunas') : '') + '<input type="checkbox" class="um-pick" data-fk="' + pe(fk) + '"' + (umPick.has(fk) ? ' checked' : '') + '>';
         }
         html += '<td class="center">' + (show ? pe(r.Sales) : '') + '</td>';
         html += '<td class="um-chk">' + umc + '</td>';
@@ -2703,6 +2703,7 @@
       const b = e.target.closest && e.target.closest('.um-st');
       if (b) stOpen(b.dataset.fk);
     });
+    function stPartial(fk) { try { return ttItems.some(x => x.fk === fk && x.status !== 'L'); } catch (e) { return false; } }
     function stClose() { const m = document.getElementById('stModal'); if (m) m.remove(); document.removeEventListener('keydown', stEsc); }
     function stEsc(e) { if (e.key === 'Escape') stClose(); }
     function stInfo(fk) {
@@ -2729,6 +2730,7 @@
       const chip = (on, t) => '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:12px;font-size:.8rem;background:' + (on ? '#dcfce7;color:#166534' : '#f3f4f6;color:#9ca3af') + '">' + (on ? '✔ ' : '— ') + t + '</span>';
       const tabNm = I.tg ? (I.tg.tab === 'T' ? 'Tempo' : 'Cash') : '';
       const dFak = umParseDate(I.f.Tanggal), tglFak = dFak ? umFmtDate(dFak) : String(I.f.Tanggal || '');
+      const kindSend = /^tempo$/i.test(String(I.f.Pembayaran || '').trim()) ? 'T' : 'D';
       const slotsFull = !!(I.te && umNum(I.te.t2 && I.te.t2.bayar) && umNum(I.te.t3 && I.te.t3.bayar));
       const ready = I.tg && !umSet.has(fk) && I.tgPaid === 0 && I.sisa > 0 && umNum(I.tg.tagihan) === I.sisa;   /* sudah di-reset, tinggal dicetak */
       const canRebill = I.tg && !umSet.has(fk) && I.paid > 0 && I.sisa > 0 && !ready && !slotsFull;
@@ -2741,6 +2743,8 @@
         '<div style="margin-top:8px"><button type="button" class="pb-btn" id="stGo">📋 Buka Cetak Tagihan ' + tabNm + '</button></div>';
       else if (canRebill) act = '<div style="padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:8px">Faktur akan ditagih lagi di <b>Cetak Tagihan ' + tabNm + '</b> dengan nilai <b>' + fm(I.sisa) + '</b> (semula ' + fm(I.awal) + '). Kolom pembayaran dikosongkan. Pembayaran lama tetap tersimpan di Cek Titip.</div>' +
         '<button type="button" class="pb-btn" id="stRebill">↻ Tagih lagi ' + fm(I.sisa) + ' → Cetak Tagihan ' + tabNm + '</button>';
+      else if (!I.tg && !bbSet.has(fk) && I.te && I.sisa > 0) act = '<div style="padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:8px">Faktur sudah dibayar sebagian dan belum ada di Data Tagihan. Akan dikirim ke <b>Cetak Tagihan ' + (kindSend === 'T' ? 'Tempo' : 'Cash') + '</b> dengan nilai <b>' + fm(I.sisa) + '</b>.</div>' +
+        '<button type="button" class="pb-btn" id="stSend">↻ Tagih lagi ' + fm(I.sisa) + ' → Cetak Tagihan ' + (kindSend === 'T' ? 'Tempo' : 'Cash') + '</button>';
       else act = '<div style="padding:8px;background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px">Faktur ini ada di Belum Bayar. Untuk menagih lagi, kirim kembali dari tab Belum Bayar.</div>';
       m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(620px,100%);max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
         '<div style="padding:12px 16px;border-bottom:1px solid #ddd"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:1.05rem">Faktur ' + pe(I.f['No. Faktur']) + '</b><button type="button" class="pb-btn" id="stX" style="margin-left:auto">✕ Tutup</button></div>' +
@@ -2755,6 +2759,7 @@
       m.querySelector('#stX').onclick = stClose;
       const go = m.querySelector('#stGo'); if (go) go.onclick = () => { stClose(); tgShow(I.tg.tab === 'T' ? 'T' : 'D'); };
       const rb = m.querySelector('#stRebill'); if (rb) rb.onclick = () => stRebill(fk);
+      const sd = m.querySelector('#stSend'); if (sd) sd.onclick = async () => { stClose(); umPick.add(fk); await tgSend(kindSend); };
     }
     async function stRebill(fk) {
       const I = stInfo(fk);
@@ -4290,7 +4295,7 @@
       '.ar-paper{font-family:Arial,sans-serif;color:#000;font-size:10.5pt;background:#fff}' +
       '.ar-paper table{width:100%;border-collapse:collapse;margin-bottom:6px}' +
       '.ar-paper th,.ar-paper td{border:1px solid #000;padding:1px 4px;line-height:1.25;white-space:nowrap}' +
-      '.ar-paper th{background:#E7E6E6;text-align:center}.ar-paper .c{text-align:center}.ar-paper .r{text-align:right}' +
+      '.ar-paper th{background:#E7E6E6;text-align:center}.ar-paper th,.ar-paper td{color:#000 !important}.ar-paper .c{text-align:center}.ar-paper .r{text-align:right}' +
       '.ar-paper .sub{background:#F2F2F2;font-weight:700}.ar-paper .sec{background:#D9E1F2;font-weight:700}.ar-paper .nb{border:none;background:#fff}' +
       '.ar-paper .ttl{font-size:14pt;font-weight:700;margin-bottom:6px;word-spacing:.35em}.ar-paper .meta{font-weight:700;line-height:1.5;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:48px}' +
       '.ar-paper .sheet{margin-bottom:30px;page-break-after:always}.ar-paper .sheet:last-child{page-break-after:auto}';
