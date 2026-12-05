@@ -680,6 +680,19 @@
     :root[data-theme="dark"] .pay-seg button { background:#161b22; color:#cfe3ff; border-right-color:#388bfd; }
     :root[data-theme="dark"] .pay-seg button:hover { background:#1f2630; }
     :root[data-theme="dark"] .pay-seg button.on, :root[data-theme="dark"] .pay-seg button.on:hover { background:#1f4e8c; color:#fff; }
+    /* Judul kolom Data Penjualan mengikuti filter: Cash = hijau teal, Tempo = biru (sama dengan tombolnya), Semua = biru tua */
+    #tab-lengkap:has(.pay-seg button[data-pay="CASH"].on) th { background-color:#0f766e; }
+    #tab-lengkap:has(.pay-seg button[data-pay="TEMPO"].on) th { background-color:#1d4ed8; }
+    :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="CASH"].on) th { background-color:#115e59; }
+    :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="TEMPO"].on) th { background-color:#1e3a8a; }
+    /* Filter Cash / Tempo yang aktif: warna & gaya sama dengan tombol "Kirim ke Tagihan Cash / Tempo" */
+    /* Tombol Cash / Tempo selalu berwarna seperti "Kirim ke Tagihan Cash / Tempo"; yang aktif lebih terang + garis putih di dalam, yang tidak aktif agak pudar */
+    .pay-seg button[data-pay="CASH"], .pay-seg button[data-pay="TEMPO"] { color:#fff !important; border-right-color:rgba(255,255,255,.35) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22); transition:filter .15s; }
+    .pay-seg button[data-pay="CASH"], .pay-seg button[data-pay="CASH"]:hover { background:linear-gradient(180deg,#0d9488 0%,#115e59 100%) !important; }
+    .pay-seg button[data-pay="TEMPO"], .pay-seg button[data-pay="TEMPO"]:hover { background:linear-gradient(180deg,#2563eb 0%,#1e3a8a 100%) !important; }
+    .pay-seg button[data-pay="CASH"]:not(.on), .pay-seg button[data-pay="TEMPO"]:not(.on) { filter:saturate(.7) brightness(1.12); opacity:.85; }
+    .pay-seg button[data-pay="CASH"]:not(.on):hover, .pay-seg button[data-pay="TEMPO"]:not(.on):hover { filter:none; opacity:1; }
+    .pay-seg button[data-pay="CASH"].on, .pay-seg button[data-pay="TEMPO"].on { box-shadow:inset 0 0 0 2px rgba(255,255,255,.9), inset 0 -2px 0 rgba(0,0,0,.22); }
   
     /* === Warna tombol navigasi: tidak aktif netral, aktif biru tipis === */
     .um-btn, .tab-sel { background-color:#fff !important; color:#374151 !important; border:1px solid #d1d5db !important; font-weight:600; }
@@ -1985,7 +1998,6 @@
         '<th>Discount</th>' +
         '<th>Total</th>' +
         '<th>Kd Customer</th>' +
-        '<th>Harga Beli</th>' +
         '</tr></thead><tbody>';
 
       pageData.forEach((r, i) => {
@@ -2028,7 +2040,6 @@
         html += '<td class="center ln">' + formatNum(r.Discount) + '</td>';
         html += '<td class="num ln">' + formatNum(ibT(r)) + '</td>';
         html += '<td class="center">' + (show ? pe(r['Kd Customer']) : '') + '</td>';
-        html += (r._hbOrig !== undefined ? '<td class="num ln hb-mod" title="Harga beli diubah (asal: ' + formatNum(r._hbOrig) + ')">' : '<td class="num ln">') + formatNum(r['Harga Beli']) + '</td>';
         html += '</tr>';
       });
       html += '</tbody></table>';
