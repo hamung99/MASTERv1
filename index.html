@@ -2725,9 +2725,10 @@
       document.body.appendChild(m); document.addEventListener('keydown', stEsc);
       m.addEventListener('click', e => { if (e.target === m) stClose(); });
       const fm = n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
-      const td = 'padding:4px 8px;border:1px solid #ddd', th = 'padding:4px 8px;border:1px solid #ccc;background:#eee';
+      const td = 'padding:4px 8px;border:1px solid #ddd', th = 'padding:4px 8px;border:1px solid #ccc;background:#eee;color:#000';
       const chip = (on, t) => '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:12px;font-size:.8rem;background:' + (on ? '#dcfce7;color:#166534' : '#f3f4f6;color:#9ca3af') + '">' + (on ? '✔ ' : '— ') + t + '</span>';
       const tabNm = I.tg ? (I.tg.tab === 'T' ? 'Tempo' : 'Cash') : '';
+      const dFak = umParseDate(I.f.Tanggal), tglFak = dFak ? umFmtDate(dFak) : String(I.f.Tanggal || '');
       const slotsFull = !!(I.te && umNum(I.te.t2 && I.te.t2.bayar) && umNum(I.te.t3 && I.te.t3.bayar));
       const ready = I.tg && !umSet.has(fk) && I.tgPaid === 0 && I.sisa > 0 && umNum(I.tg.tagihan) === I.sisa;   /* sudah di-reset, tinggal dicetak */
       const canRebill = I.tg && !umSet.has(fk) && I.paid > 0 && I.sisa > 0 && !ready && !slotsFull;
@@ -2746,11 +2747,10 @@
         '<div style="margin-top:6px;font-size:.88rem;line-height:1.5"><b>' + pe(I.f.Customer) + '</b> · ' + pe(I.f.Alamat) + ' · Sales: ' + pe(I.f.Sales) + ' · ' + pe(I.f.Pembayaran) + '</div></div>' +
         '<div style="padding:10px 16px">' +
         '<div style="margin-bottom:8px">' + chip(!!I.tg, 'Data Tagihan' + (tabNm ? ' ' + tabNm : '')) + chip(!!I.um, 'Uang Masuk') + chip(bbSet.has(fk), 'Belum Bayar') + chip(!!I.te, 'Cek Titip' + (I.te ? (I.te.status === 'L' ? ' (LUNAS)' : ' (belum lunas)') : '')) + '</div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:.9rem"><thead><tr><th style="' + th + '">Pembayaran</th><th style="' + th + '">Tanggal</th><th style="' + th + ';text-align:right">Jumlah</th></tr></thead><tbody>' +
-        (I.rows.length ? I.rows.map(q => '<tr><td style="' + td + '">' + (I.te ? 'Titip ke ' + q.k : 'Di Data Tagihan') + '</td><td style="' + td + ';text-align:center">' + (q.tgl ? pe(ttIsoToDmy(q.tgl)) : '') + '</td><td style="' + td + ';text-align:right">' + fm(q.bayar) + '</td></tr>').join('') : '<tr><td style="' + td + '" colspan="3">Belum ada pembayaran</td></tr>') +
-        '</tbody><tfoot><tr><td style="' + td + '" colspan="2">Total tagihan' + (I.awal !== I.totalFaktur && I.totalFaktur ? ' <small style="color:#6b7280">(total faktur ' + fm(I.totalFaktur) + ')</small>' : '') + '</td><td style="' + td + ';text-align:right">' + fm(I.awal) + '</td></tr>' +
-        '<tr><td style="' + td + '" colspan="2">Sudah dibayar</td><td style="' + td + ';text-align:right">' + fm(I.paid) + '</td></tr>' +
-        '<tr><td style="' + td + ';font-weight:700" colspan="2">Sisa tagihan</td><td style="' + td + ';text-align:right;font-weight:700;color:' + (I.sisa ? '#b91c1c' : '#166534') + '">' + fm(I.sisa) + '</td></tr></tfoot></table>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr><th style="' + th + ';text-align:left">Keterangan</th><th style="' + th + '">Tanggal</th><th style="' + th + ';text-align:right">Jumlah</th></tr></thead><tbody>' +
+        '<tr><td style="' + td + '">Faktur</td><td style="' + td + ';text-align:center">' + pe(tglFak) + '</td><td style="' + td + ';text-align:right">' + fm(I.awal) + '</td></tr>' +
+        I.rows.map(q => '<tr><td style="' + td + '">' + (I.te ? 'Titip ke ' + q.k : 'Bayar') + '</td><td style="' + td + ';text-align:center">' + (q.tgl ? pe(ttIsoToDmy(q.tgl)) : '') + '</td><td style="' + td + ';text-align:right">' + fm(q.bayar) + '</td></tr>').join('') +
+        '<tr><td style="' + td + ';font-weight:700">Sisa tagihan</td><td style="' + td + '"></td><td style="' + td + ';text-align:right;font-weight:700;color:' + (I.sisa ? '#b91c1c' : '#166534') + '">' + fm(I.sisa) + '</td></tr></tbody></table>' +
         '<div style="margin-top:12px;font-size:.9rem">' + act + '</div></div></div>';
       m.querySelector('#stX').onclick = stClose;
       const go = m.querySelector('#stGo'); if (go) go.onclick = () => { stClose(); tgShow(I.tg.tab === 'T' ? 'T' : 'D'); };
