@@ -2733,7 +2733,7 @@
     function stEsc(e) { if (e.key === 'Escape') stClose(); }
     function stInfo(fk) {
       const lines = allData.filter(r => fkey(r) === fk), f = lines[0] || {};
-      const tg = tgItems.find(x => x.fk === fk) || null, um = umItems.find(x => x.fk === fk) || null, te = ttItems.find(x => x.fk === fk) || null;
+      const tg = tgItems.find(x => x.fk === fk && !x.bbk) || null, um = umItems.find(x => x.fk === fk) || null, te = ttItems.find(x => x.fk === fk) || null;
       const totalFaktur = invTotals.get(fk) || 0;
       const awal = te ? umNum(te.tagihan) : (tg ? (umNum(tg.asal) || umNum(tg.tagihan)) : totalFaktur);
       const tgPaid = tg ? umNum(tg.pc) + umNum(tg.pt) : 0;
@@ -3295,8 +3295,8 @@
       try { localStorage.setItem(TGNEW_KEY, JSON.stringify(tgNew)); } catch (e) {}
     }
     function tgAfterChange() {
-      tgSet = new Set(tgItems.map(x => x.fk));
-      const wT = tgItems.filter(x => x.tab === 'T' && !umSet.has(x.fk)).length, wC = tgItems.filter(x => x.tab !== 'T' && !umSet.has(x.fk)).length;
+      tgSet = new Set(tgItems.filter(x => !x.bbk).map(x => x.fk));
+      const wT = tgItems.filter(x => x.tab === 'T' && !umSet.has(x.fk) && !x.bbk).length, wC = tgItems.filter(x => x.tab !== 'T' && !umSet.has(x.fk) && !x.bbk).length;
       document.getElementById('tgN').textContent = wT || '';
       document.getElementById('tgNC').textContent = wC || '';
       document.getElementById('tgTabBtn').classList.toggle('tg-blink', tgNew.T && wT > 0);
@@ -3354,7 +3354,7 @@
     /* Data Tagihan -> Uang Masuk */
     function tgUpdatePickN() { document.getElementById('tgPickN').textContent = tgPick.size; const b = document.getElementById('tgBbN'); if (b) b.textContent = tgPick.size; }
     async function tgToUm() {
-      const picked = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      const picked = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk) && !x.bbk);
       if (!picked.length) { pbToast('Centang faktur dulu di Data Tagihan'); return; }
       /* Tanpa pembayaran (CASH & TRANSFER kosong) tidak masuk Uang Masuk -> otomatis ke tab Belum Bayar */
       const unpaid = picked.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
@@ -3409,6 +3409,8 @@
     const tgKindName = () => tgKind === 'T' ? 'TEMPO' : 'CASH';
 
     /* ----- tampilan: satu lembar per salesman/dropping (format CONTOHDTH.xlsx) ----- */
+    /* baris Belum Bayar yang tetap tampil di daftar tagihan (bbk) */
+    const tgKetShow = it => it.bbk ? ('BELUM BAYAR' + (it.ket ? ' · ' + it.ket : '')) : (it.ket || '');
     function tgGroups() {
       const groups = [], gi = new Map();
       tgItems.forEach((it, i) => {
@@ -3437,10 +3439,10 @@
           '<th rowspan="2" class="um-noprint"><input type="checkbox" class="tg-pick-all" data-g="' + n + '" title="Centang semua di lembar ini"></th></tr>' +
           '<tr><th>CASH</th><th>TRANSFER</th></tr></thead><tbody>';
         g.idx.forEach((i, k) => {
-          const it = tgItems[i], sent = umSet.has(it.fk);
-          const payCell = f => sent ? '<td class="r">' + umFmt(it[f]) + '</td>'
+          const it = tgItems[i], sent = umSet.has(it.fk), bbk = !sent && !!it.bbk, lock = sent || bbk;
+          const payCell = f => lock ? '<td class="r">' + umFmt(it[f]) + '</td>'
             : '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="' + f + '" inputmode="numeric" value="' + umFmt(it[f]) + '"></td>';
-          const noteCell = sent ? '<td>' + umEsc(it.ket) + '</td>'
+          const noteCell = lock ? '<td>' + umEsc(tgKetShow(it)) + '</td>'
             : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="TITIP / catatan" value="' + umEsc(it.ket) + '"></td>';
           h += '<tr class="tg-row"><td class="c">' + (k + 1) + '</td>' +
             '<td class="c">' + umEsc(it.noFaktur) + '</td>' +
@@ -3451,8 +3453,8 @@
             '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="tagihan" inputmode="numeric" title="Tagihan bisa diubah (mis. customer hanya ambil sebagian barang). Nilai semula tercatat." value="' + umFmt(it.tagihan) + '">' + tgAsalHtml(it) + '</td>' +
             payCell('pc') + payCell('pt') +
             '<td>' + (it.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td>' + noteCell +
-            '<td class="um-act um-noprint c">' + (sent ? '<span class="tg-sent" title="Sudah dikirim ke Uang Masuk">💰</span>' : '<input type="checkbox" class="tg-pick" data-fk="' + umEsc(it.fk) + '"' + (tgPick.has(it.fk) ? ' checked' : '') + '>') +
-            (sent ? '' : (function () { const fs = tgFillState(it); return '<button class="tg-fill' + (fs === 'c' ? ' on' : '') + '" data-act="fillc" data-i="' + i + '" title="Bayar penuh CASH: isi sama dengan tagihan">' + (fs === 'c' ? '✔C' : 'C') + '</button><button class="tg-fill' + (fs === 't' ? ' on' : '') + '" data-act="fillt" data-i="' + i + '" title="Bayar penuh TRANSFER: isi sama dengan tagihan">' + (fs === 't' ? '✔T' : 'T') + '</button>'; })()) +
+            '<td class="um-act um-noprint c">' + (sent ? '<span class="tg-sent" title="Sudah dikirim ke Uang Masuk">💰</span>' : bbk ? '<span class="tg-sent" title="Belum bayar: sudah dipindah ke tab Belum Bayar">⏳</span>' : '<input type="checkbox" class="tg-pick" data-fk="' + umEsc(it.fk) + '"' + (tgPick.has(it.fk) ? ' checked' : '') + '>') +
+            (lock ? '' : (function () { const fs = tgFillState(it); return '<button class="tg-fill' + (fs === 'c' ? ' on' : '') + '" data-act="fillc" data-i="' + i + '" title="Bayar penuh CASH: isi sama dengan tagihan">' + (fs === 'c' ? '✔C' : 'C') + '</button><button class="tg-fill' + (fs === 't' ? ' on' : '') + '" data-act="fillt" data-i="' + i + '" title="Bayar penuh TRANSFER: isi sama dengan tagihan">' + (fs === 't' ? '✔T' : 'T') + '</button>'; })()) +
             '<button data-act="del" data-i="' + i + '" title="Hapus dari Data Tagihan">✕</button></td></tr>';
         });
         h += '<tr><td class="nb" colspan="2"></td><td class="sub c">TOTAL</td><td class="sub" colspan="3"></td><td class="sub r"><span data-k="g' + n + '"></span></td><td class="sub r"><span data-k="c' + n + '"></span></td><td class="sub r"><span data-k="t' + n + '"></span></td><td class="sub"></td><td class="sub"></td><td class="nb um-noprint"></td></tr>';
@@ -3476,8 +3478,8 @@
         const g = groups[+el.dataset.k.slice(1)], f = { g: 'tagihan', c: 'pc', t: 'pt' }[el.dataset.k[0]];
         el.textContent = g ? (umFmt(g.idx.reduce((a, i) => a + umNum(tgItems[i][f]), 0)) || '0') : '';
       });
-      const cur = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind), wait = cur.filter(x => !umSet.has(x.fk)).length;
-      document.getElementById('tgInfo').textContent = 'Tagihan ' + tgKindName() + ': ' + cur.length + ' faktur · ' + wait + ' belum dikirim ke Uang Masuk';
+      const cur = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind), wait = cur.filter(x => !umSet.has(x.fk) && !x.bbk).length, nbb = cur.filter(x => x.bbk && !umSet.has(x.fk)).length;
+      document.getElementById('tgInfo').textContent = 'Tagihan ' + tgKindName() + ': ' + cur.length + ' faktur · ' + wait + ' belum dikirim ke Uang Masuk' + (nbb ? ' · ' + nbb + ' belum bayar (ada di tab Belum Bayar)' : '');
     }
 
     const TG_NUM = ['tagihan', 'pc', 'pt'];
@@ -3490,20 +3492,20 @@
       else if (p === 0 && k === 'LUNAS') it.ket = '';
     }
     document.getElementById('tgFillAll').addEventListener('click', async () => {
-      const elig = it => (it.tab === 'T' ? 'T' : 'D') === tgKind && !umSet.has(it.fk) && umNum(it.pc) + umNum(it.pt) === 0 && umNum(it.tagihan) > 0;
+      const elig = it => (it.tab === 'T' ? 'T' : 'D') === tgKind && !umSet.has(it.fk) && !it.bbk && umNum(it.pc) + umNum(it.pt) === 0 && umNum(it.tagihan) > 0;
       const cnt = tgItems.filter(elig).length;
       if (!cnt) { pbToast('Tidak ada baris kosong'); return; }
       if (!confirm('Isi CASH = TAGIHAN (bayar penuh) untuk ' + cnt + ' faktur Tagihan ' + tgKindName() + ' yang pembayarannya masih kosong?\n\nFaktur yang kurang bayar harus diubah manual setelahnya.\nBisa dikosongkan lagi lewat tombol "Kosongkan Pembayaran".')) return;
       let n = 0;
       tgItems.forEach(it => {
-        if ((it.tab === 'T' ? 'T' : 'D') !== tgKind || umSet.has(it.fk)) return;
+        if ((it.tab === 'T' ? 'T' : 'D') !== tgKind || umSet.has(it.fk) || it.bbk) return;
         if (umNum(it.pc) + umNum(it.pt) === 0 && umNum(it.tagihan) > 0) { it.pc = umNum(it.tagihan); tgAutoKet(it); n++; }
       });
       tgRender(); await tgSave();
       pbToast(n ? '✔ ' + n + ' faktur diisi Cash = Tagihan' : 'Tidak ada baris kosong');
     });
     document.getElementById('tgPayClear').addEventListener('click', async () => {
-      const list = tgItems.filter(it => (it.tab === 'T' ? 'T' : 'D') === tgKind && !umSet.has(it.fk) && (umNum(it.pc) || umNum(it.pt)));
+      const list = tgItems.filter(it => (it.tab === 'T' ? 'T' : 'D') === tgKind && !umSet.has(it.fk) && !it.bbk && (umNum(it.pc) || umNum(it.pt)));
       if (!list.length) { pbToast('Tidak ada pembayaran yang terisi'); return; }
       if (!confirm('Kosongkan kolom CASH & TRANSFER pada ' + list.length + ' faktur Tagihan ' + tgKindName() + '?\n\nFaktur yang sudah dikirim ke Uang Masuk tidak berubah.')) return;
       list.forEach(it => { it.pc = 0; it.pt = 0; if (/^(LUNAS|TITIP)$/i.test(String(it.ket || '').trim())) it.ket = ''; });
@@ -3582,7 +3584,7 @@
         tgUpdatePickN();
       } else if (t.classList.contains('tg-pick-all')) {
         const g = tgGroups()[+t.dataset.g]; if (!g) return;
-        g.idx.forEach(i => { const fk = tgItems[i].fk; if (umSet.has(fk)) return; if (t.checked) tgPick.add(fk); else tgPick.delete(fk); });
+        g.idx.forEach(i => { const fk = tgItems[i].fk; if (umSet.has(fk) || tgItems[i].bbk) return; if (t.checked) tgPick.add(fk); else tgPick.delete(fk); });
         tgUpdatePickN(); tgRender();
       }
     });
@@ -3690,7 +3692,7 @@
           else put(r, 6, jt || it.jt || null, { ...B, h: 'center', date: true });
           put(r, 7, umNum(it.tagihan) || null, { ...B, h: 'right', num: true });
           put(r, 8, umNum(it.pc) || null, { ...B, h: 'right', num: true }); put(r, 9, umNum(it.pt) || null, { ...B, h: 'right', num: true });
-          put(r, 10, it.jenis === 'M' ? 'MINYAK' : 'RUPA2', B); put(r, 11, it.ket || null, B);
+          put(r, 10, it.jenis === 'M' ? 'MINYAK' : 'RUPA2', B); put(r, 11, tgKetShow(it) || null, B);
           ws.getRow(r).height = 30;   /* tinggi baris: ruang menulis CASH/TRANSFER pakai pulpen */
           r++;
         });
@@ -4049,6 +4051,11 @@
     function bbAfterChange() {
       bbSet = new Set(bbItems.map(x => x.fk));
       const el = document.getElementById('bbN'); if (el) el.textContent = bbItems.length || '';
+      if (bbLoadOk) {   /* baris 'belum bayar' di daftar tagihan hilang bila fakturnya sudah keluar dari Belum Bayar */
+        const n0 = tgItems.length;
+        tgItems = tgItems.filter(x => !x.bbk || bbSet.has(x.fk));
+        if (tgItems.length !== n0) { tgAfterChange(); if (currentTab === 'tagihan') tgRender(); tgSave(); }
+      }
     }
     const bbFm = n => Number(n || 0).toLocaleString('id-ID');
     function bbUmurFaktur(x) {
@@ -4136,7 +4143,8 @@
         tgPick.delete(x.fk);
       });
       const gone = new Set(move.map(x => x.fk));
-      tgItems = tgItems.filter(x => !gone.has(x.fk));
+      if (temp) tgItems = tgItems.filter(x => !gone.has(x.fk));
+      else tgItems.forEach(x => { if (gone.has(x.fk)) x.bbk = true; });   /* tetap tampil di daftar tagihan hari itu (terkunci, tanda Belum Bayar) */
       bbAfterChange();
     }
     /* Faktur yang dibatalkan permanen (Pelacak Batal / modal faktur) otomatis keluar dari Data Tagihan & Belum Bayar.
@@ -4159,7 +4167,7 @@
     }
     /* Data Tagihan -> Belum Bayar (manual, faktur yang dicentang) */
     async function tgToBb(temp) {
-      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk) && !x.bbk);
       if (!list.length) { pbToast('Centang faktur yang belum dibayar dulu di Data Tagihan'); return; }
       const paid = list.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
       const move = list.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
@@ -4180,7 +4188,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape') tgBatalMenuShow(false); });
     document.getElementById('tgBatalSelamanya').addEventListener('click', async () => {
       tgBatalMenuShow(false);
-      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk));
+      const list = tgItems.filter(x => (x.tab === 'T' ? 'T' : 'D') === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk) && !x.bbk);
       if (!list.length) { pbToast('Centang faktur yang mau dibatalkan dulu di Data Tagihan'); return; }
       const names = list.slice(0, 6).map(x => '• ' + (x.noFaktur || '') + ' — ' + (x.toko || '') + ' (Rp ' + umFmt(x.tagihan) + ')').join('\n') + (list.length > 6 ? '\n… dan ' + (list.length - 6) + ' lainnya' : '');
       if (!confirm('⚠ BATAL SELAMANYA ' + list.length + ' faktur?\n\n' + names + '\n\nFaktur dicoret dan tidak dihitung di mana pun (penjualan, tagihan, belum bayar).\nBisa dikembalikan dari tab Pelacak Batal, tapi harus dikirim ulang ke Tagihan.')) return;
@@ -4341,7 +4349,7 @@
           '<table><thead><tr><th>NO</th><th>NO FAKTUR</th><th>NAMA OUTLET</th><th>ALAMAT</th><th>TGL FAKTUR</th><th>TGL TEMPO</th><th>TAGIHAN</th><th>CASH</th><th>TRANSFER</th><th>KET</th><th>CATATAN</th></tr></thead><tbody>';
         g.items.forEach((it, k) => {
           h += '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + umEsc(it.noFaktur) + '</td><td>' + umEsc(it.toko) + '</td><td>' + umEsc(it.alamat) + '</td><td class="c">' + umEsc(it.tgl) + '</td><td class="c">' + umEsc(it.jt) + '</td>' +
-            '<td class="r">' + umFmt(it.tagihan) + '</td><td class="r">' + umFmt(it.pc) + '</td><td class="r">' + umFmt(it.pt) + '</td><td>' + (it.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td><td>' + umEsc(it.ket) + '</td></tr>';
+            '<td class="r">' + umFmt(it.tagihan) + '</td><td class="r">' + umFmt(it.pc) + '</td><td class="r">' + umFmt(it.pt) + '</td><td>' + (it.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td><td>' + umEsc(tgKetShow(it)) + '</td></tr>';
         });
         h += '<tr><td class="nb" colspan="5"></td><td class="sub c">TOTAL</td><td class="sub r">' + arF(arSum(g.items, 'tagihan')) + '</td><td class="sub r">' + arF(arSum(g.items, 'pc')) + '</td><td class="sub r">' + arF(arSum(g.items, 'pt')) + '</td><td class="sub"></td><td class="sub"></td></tr></tbody></table></div>';
         return h;
