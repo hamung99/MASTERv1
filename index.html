@@ -817,6 +817,9 @@
     .total-faktur-cell.tf-titip { background:#fce4ec !important; color:#880e4f; }
     :root[data-theme="dark"] .total-faktur-cell.tf-titip { background:#4a1d2e !important; color:#ffb3cd; }
     tr.row-batal td.total-faktur-cell.tf-titip { background:#f3f4f6 !important; }
+    td.tf-titip-fk { background:#fce4ec !important; }
+    :root[data-theme="dark"] td.tf-titip-fk { background:#4a1d2e !important; }
+    tr.row-batal td.tf-titip-fk { background:#f3f4f6 !important; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -2138,11 +2141,11 @@
         const kat = MINYAK_RE.test(String(r.Produk || '')) ? 'MINYAK' : 'RUPA-RUPA';
         html += '<td class="center">' + (show ? pe(r.Tanggal) : '') + '</td>';
         html += '<td class="center">' + (show ? pe(tglTempoOf(r)) : '') + '</td>';
-        html += '<td class="center' + (show && invKind[fk] === 'NOL' ? ' fk-nol' : '') + (show && fk ? ' fk-link' : '') + '"' + (show && fk ? ' data-fk="' + pe(fk) + '" title="Klik: lihat detail / batalkan faktur atau item"' : '') + '>' + (show ? pe(r['No. Faktur']) + (fk && catatanMap[fk] ? ' <span title="' + pe(catatanMap[fk].text) + '">📝</span>' : '') : '') + '</td>';
+        const isPin = show && fk && !batalMap[fk] && !umSet.has(fk) && !tgSet.has(fk) && !bbSet.has(fk) && stPartial(fk);
+        html += '<td class="center' + (show && invKind[fk] === 'NOL' ? ' fk-nol' : '') + (show && fk ? ' fk-link' : '') + (isPin ? ' tf-titip-fk' : '') + '"' + (show && fk ? ' data-fk="' + pe(fk) + '" title="Klik: lihat detail / batalkan faktur atau item"' : '') + '>' + (show ? pe(r['No. Faktur']) + (fk && catatanMap[fk] ? ' <span title="' + pe(catatanMap[fk].text) + '">📝</span>' : '') : '') + '</td>';
         html += '<td class="col-customer">' + (show ? pe(r.Customer) : '') + '</td>';
         html += '<td class="col-alamat">' + (show ? pe(r.Alamat) : '') + '</td>';
         html += '<td class="center' + (show ? ' ln' : '') + '">' + (show ? kat : '') + '</td>';
-        const isPin = show && fk && !batalMap[fk] && !umSet.has(fk) && !tgSet.has(fk) && !bbSet.has(fk) && stPartial(fk);
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + (isPin ? ' tf-titip' : '') + '">' + totTxt + '</td>';
         html += '<td class="center">' + (show ? pe(r.Pembayaran) : '') + '</td>';
         html += '<td class="col-produk ln">' + pe(r.Produk) + '</td>';
