@@ -2130,7 +2130,15 @@
         const pay = document.getElementById('payFilter')?.value || '';
         const prod = document.getElementById('prodFilter')?.value || '';
         if (pay === 'CASH') base = base.filter(r => isCash(r));
-        else if (pay === 'TEMPO') base = base.filter(r => isTempo(r));
+        else if (pay === 'TEMPO') {
+          /* Aplikasi cetak tagihan: tombol Tempo hanya menampilkan faktur yang SUDAH jatuh tempo (JT hari ini atau lebih lama,
+             = faktur 13 hari ke belakang atau lebih lama). Faktur Tempo baru yang belum jatuh tempo disembunyikan. */
+          const n0 = new Date();
+          const todayK0 = String(n0.getFullYear()) + String(n0.getMonth() + 1).padStart(2, '0') + String(n0.getDate()).padStart(2, '0');
+          /* Bila filter tanggal atau kotak cari sedang dipakai, semua faktur Tempo boleh tampil (supaya bisa mencari faktur tanggal berapa pun) */
+          const cariManual = !!(dateFrom || dateTo || q);
+          base = base.filter(r => isTempo(r) && (cariManual || sortKey(tglTempoOf(r)) <= todayK0));
+        }
         if (overdueOnly && pay === 'TEMPO') base = base.filter(r => isTempo(r) && tjIsLate(r));
         if (prod === 'MINYAK') base = base.filter(r => MINYAK_RE.test(String(r.Produk || '')));
         else if (prod === 'RUPA') base = base.filter(r => !MINYAK_RE.test(String(r.Produk || '')));
