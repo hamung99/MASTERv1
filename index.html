@@ -1067,7 +1067,7 @@
             <summary>7. Isi pembayaran setelah salesman setor</summary>
             <p>Kembali ke tab Cetak Tagihan yang sama, lalu isi kolom pembayaran:</p>
             <ul>
-              <li>Klik tombol <b>C</b> (Cash) atau <b>T</b> (Transfer) di baris faktur untuk bayar penuh, atau ketik angkanya di kolom <b>CASH</b> dan <b>TRANSFER</b>.</li>
+              <li>Klik tombol <b>C</b> (Cash) atau <b>T</b> (Transfer) di baris faktur untuk bayar penuh, atau <b>BB</b> (Belum Bayar: pembayaran dikosongkan, Catatan terisi BELUM BAYAR; Catatan kosong juga dianggap Belum Bayar), atau ketik angkanya di kolom <b>CASH</b> dan <b>TRANSFER</b>.</li>
               <li><b>✔ Bayar Penuh Semua (Cash)</b> mengisi CASH = TAGIHAN untuk semua faktur yang pembayarannya masih kosong. Faktur yang kurang bayar diubah manual.</li>
               <li>Keterangan terisi otomatis: bayar <b>penuh = LUNAS</b>, bayar <b>kurang dari tagihan = TITIP</b>. Catatan yang Anda tulis sendiri tidak ditimpa.</li>
               <li><b>↺ Kosongkan Pembayaran</b> mengosongkan kolom CASH dan TRANSFER pada faktur yang belum dikirim ke Uang Masuk.</li>
@@ -3381,15 +3381,6 @@
     async function tgToUm() {
       const picked = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk) && !x.bbk);
       if (!picked.length) { pbToast('Centang faktur dulu di Data Tagihan'); return; }
-      /* Syarat kirim: kolom CATATAN wajib terisi (walau belum ada pembayaran, ketik manual mis. BATAL / BELUM BAYAR) */
-      const noNote = picked.filter(x => !String(x.ket || '').trim());
-      if (noNote.length) {
-        tgRender();
-        noNote.forEach(x => { const el = document.querySelector('#tgPaper .um-in[data-f="ket"][data-i="' + tgItems.indexOf(x) + '"]'); if (el) { el.style.background = '#fee2e2'; el.style.boxShadow = '0 0 0 1px #dc2626 inset'; el.dataset.wajib = '1'; } });
-        const first = document.querySelector('#tgPaper .um-in[data-wajib="1"]'); if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
-        pbToast('⚠️ ' + noNote.length + ' faktur CATATAN-nya masih kosong — wajib diisi dulu (mis. BATAL / BELUM BAYAR)');
-        return;
-      }
       /* Tanpa pembayaran (CASH & TRANSFER kosong) tidak masuk Uang Masuk -> otomatis ke tab Belum Bayar */
       const unpaid = picked.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
       const list = picked.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
@@ -3482,7 +3473,7 @@
           const payCell = f => lock ? '<td class="r">' + umFmt(it[f]) + '</td>'
             : '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="' + f + '" inputmode="numeric" value="' + umFmt(it[f]) + '"></td>';
           const noteCell = lock ? '<td>' + umEsc(tgKetShow(it)) + '</td>'
-            : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="Wajib Terisi" value="' + umEsc(it.ket) + '"></td>';
+            : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="Belum Bayar" value="' + umEsc(it.ket) + '"></td>';
           h += '<tr class="tg-row"><td class="c">' + (k + 1) + '</td>' +
             '<td class="c">' + umEsc(it.noFaktur) + '</td>' +
             '<td>' + umEsc(it.toko) + '</td>' +
@@ -3493,7 +3484,7 @@
             payCell('pc') + payCell('pt') +
             '<td>' + (it.jenis === 'M' ? 'MINYAK' : 'RUPA2') + '</td>' + noteCell +
             '<td class="um-act um-noprint c">' + (sent ? '<span class="tg-sent" title="Sudah dikirim ke Uang Masuk">💰</span>' : bbk ? '<span class="tg-sent" title="Belum bayar: sudah dipindah ke tab Belum Bayar">⏳</span>' : '<input type="checkbox" class="tg-pick" data-fk="' + umEsc(it.fk) + '"' + (tgPick.has(it.fk) ? ' checked' : '') + '>') +
-            (lock ? '' : (function () { const fs = tgFillState(it); return '<button class="tg-fill' + (fs === 'c' ? ' on' : '') + '" data-act="fillc" data-i="' + i + '" title="Bayar penuh CASH: isi sama dengan tagihan">' + (fs === 'c' ? '✔C' : 'C') + '</button><button class="tg-fill' + (fs === 't' ? ' on' : '') + '" data-act="fillt" data-i="' + i + '" title="Bayar penuh TRANSFER: isi sama dengan tagihan">' + (fs === 't' ? '✔T' : 'T') + '</button>'; })()) +
+            (lock ? '' : (function () { const fs = tgFillState(it); return '<button class="tg-fill' + (fs === 'c' ? ' on' : '') + '" data-act="fillc" data-i="' + i + '" title="Bayar penuh CASH: isi sama dengan tagihan">' + (fs === 'c' ? '✔C' : 'C') + '</button><button class="tg-fill' + (fs === 't' ? ' on' : '') + '" data-act="fillt" data-i="' + i + '" title="Bayar penuh TRANSFER: isi sama dengan tagihan">' + (fs === 't' ? '✔T' : 'T') + '</button><button class="tg-fill' + (fs === 'bb' ? ' on' : '') + '" data-act="fillbb" data-i="' + i + '" title="Belum bayar: kosongkan pembayaran, Catatan = BELUM BAYAR">' + (fs === 'bb' ? '✔BB' : 'BB') + '</button>'; })()) +
             '<button data-act="del" data-i="' + i + '" title="Hapus dari Data Tagihan">✕</button></td></tr>';
         });
         h += '<tr><td class="nb" colspan="2"></td><td class="sub c">TOTAL</td><td class="sub" colspan="3"></td><td class="sub r"><span data-k="g' + n + '"></span></td><td class="sub r"><span data-k="c' + n + '"></span></td><td class="sub r"><span data-k="t' + n + '"></span></td><td class="sub"></td><td class="sub"></td><td class="nb um-noprint"></td></tr>';
@@ -3526,8 +3517,8 @@
     /* Otomatis: bayar kurang dari tagihan -> TITIP; bayar penuh -> LUNAS (catatan manual tidak ditimpa) */
     function tgAutoKet(it) {
       const p = umNum(it.pc) + umNum(it.pt), t = umNum(it.tagihan), k = String(it.ket || '').trim().toUpperCase();
-      if (p > 0 && p < t) { if (!k || k === 'LUNAS') it.ket = 'TITIP'; }
-      else if (p >= t && p > 0) { if (!k || k === 'TITIP') it.ket = 'LUNAS'; }
+      if (p > 0 && p < t) { if (!k || k === 'LUNAS' || k === 'BELUM BAYAR') it.ket = 'TITIP'; }
+      else if (p >= t && p > 0) { if (!k || k === 'TITIP' || k === 'BELUM BAYAR') it.ket = 'LUNAS'; }
       else if (p === 0 && k === 'LUNAS') it.ket = '';
     }
     document.getElementById('tgFillAll').addEventListener('click', async () => {
@@ -3556,11 +3547,12 @@
       const tg = umNum(it.tagihan), pc = umNum(it.pc), pt = umNum(it.pt);
       if (tg > 0 && pc === tg && pt === 0) return 'c';
       if (tg > 0 && pt === tg && pc === 0) return 't';
+      if (pc === 0 && pt === 0 && /^BELUM BAYAR$/i.test(String(it.ket || '').trim())) return 'bb';
       return '';
     }
     function tgSyncFillBtns(tr, it) {
       const fs = tgFillState(it);
-      [['fillc', 'c', 'C'], ['fillt', 't', 'T']].forEach(x => {
+      [['fillc', 'c', 'C'], ['fillt', 't', 'T'], ['fillbb', 'bb', 'BB']].forEach(x => {
         const b = tr.querySelector('[data-act="' + x[0] + '"]'); if (!b) return;
         b.classList.toggle('on', fs === x[1]);
         b.textContent = (fs === x[1] ? '✔' : '') + x[2];
@@ -3636,6 +3628,11 @@
         if (String(it.ket || '').trim().toUpperCase() === 'LUNAS' || String(it.ket || '').trim().toUpperCase() === 'TITIP') it.ket = '';
         tgAutoKet(it);
         tgRender(); await tgSave(); pbToast('↺ Tagihan faktur ' + (it.noFaktur || '') + ' dikembalikan ke Rp ' + umFmt(it.tagihan)); return;
+      }
+      if (b.dataset.act === 'fillbb') {
+        if (tgFillState(it) === 'bb') it.ket = '';   /* klik lagi = batalkan */
+        else { it.pc = 0; it.pt = 0; it.ket = 'BELUM BAYAR'; }
+        tgRender(); await tgSave(); return;
       }
       if (b.dataset.act === 'fillc' || b.dataset.act === 'fillt') {
         const tg = umNum(it.tagihan);
