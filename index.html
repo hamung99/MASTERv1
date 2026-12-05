@@ -775,6 +775,31 @@
     :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umSendT:hover,
     :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC,
     :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC:hover { background:#161b22 !important; color:var(--text) !important; border-color:var(--border) !important; --ic:var(--text); }
+    /* Filter SEMUA aktif: Cetak Tagihan Cash/Tempo & Uang Masuk netral (putih), tidak berwarna */
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC:hover,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtn,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtn:hover,
+    body:has(.pay-seg button[data-pay=""].on) #umTabBtn,
+    body:has(.pay-seg button[data-pay=""].on) #umTabBtn:hover { background-color:#fff !important; background-image:none !important; color:#374151 !important; border-color:#d1d5db !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#6b7280; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtn:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umTabBtn:hover { background-color:#161b22 !important; background-image:none !important; color:#e6edf3 !important; border-color:#30363d !important; --ic:#8b949e; }
+    /* Filter CASH aktif: Cetak Tagihan Tempo & Uang Masuk netral (putih) */
+    body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn,
+    body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn:hover,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umTabBtn,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umTabBtn:hover { background-color:#fff !important; background-image:none !important; color:#374151 !important; border-color:#d1d5db !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#6b7280; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umTabBtn:hover { background-color:#161b22 !important; background-image:none !important; color:#e6edf3 !important; border-color:#30363d !important; --ic:#8b949e; }
+    /* Setelah "Kirim ke Uang Masuk": tombol tab Uang Masuk berwarna oranye (semua filter) */
+    body.um-sent #umTabBtn, body.um-sent:has(.pay-seg button[data-pay]) #umTabBtn, body.um-sent:has(.pay-seg button[data-pay]) #umTabBtn:hover, body.um-sent #umTabBtn:hover { background:linear-gradient(180deg,#d97706 0%,#92400e 100%) !important; color:#fff !important; border-color:#92400e !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22), 0 2px 4px rgba(0,0,0,.18) !important; --ic:#fde68a; }
+    :root[data-theme="dark"] body.um-sent:has(.pay-seg button[data-pay]) #umTabBtn, :root[data-theme="dark"] body.um-sent:has(.pay-seg button[data-pay]) #umTabBtn:hover { background:linear-gradient(180deg,#d97706 0%,#92400e 100%) !important; color:#fff !important; border-color:#92400e !important; --ic:#fde68a; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -2795,6 +2820,7 @@
     function umAfterChange() {
       umSet = new Set(umItems.map(x => x.fk));
       document.getElementById('umN').textContent = umItems.length || '';
+      document.body.classList.toggle('um-sent', umItems.length > 0);   /* tombol Uang Masuk oranye hanya jika ada faktur */
       document.getElementById('umDate').value = umMeta.date || '';
     }
     const umNum = v => Number(v) || 0;
@@ -3598,6 +3624,7 @@
       arsipSaveTg(tgKind); arsipSaveUm();
       tgRender(); renderTab('lengkap');
       if (window.pbSaveFailed) return;   /* ada simpan gagal: biarkan peringatan merah tampil, jangan ditimpa notifikasi sukses */
+      document.body.classList.add('um-sent');
       pbToast('💰 ' + list.length + ' faktur dikirim ke Uang Masuk' + (unpaid.length ? ' · ⏳ ' + unpaid.length + ' faktur belum bayar → dipindah ke Belum Bayar' : ''));
     }
     document.getElementById('tgToUm').addEventListener('click', tgToUm);
