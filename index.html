@@ -711,6 +711,70 @@
     :root[data-theme="dark"] .um-btn, :root[data-theme="dark"] .tab-sel { background-color:#161b22 !important; color:#e6edf3 !important; border-color:#30363d !important; }
     :root[data-theme="dark"] .um-btn:hover, :root[data-theme="dark"] .tab-sel:hover { background-color:#1f2630 !important; }
     :root[data-theme="dark"] .um-btn.active, :root[data-theme="dark"] .tab-sel.is-on { background-color:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; }
+    /* Saat filter CASH aktif: tombol Tempo (Cetak & Kirim) dibuat redup, warnanya sama seperti tombol "Semua" */
+    body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umSendT,
+    body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn:hover,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umSendT:hover { background:#dbeafe !important; color:#1e40af !important; border-color:#93c5fd !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#1e40af; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umSendT,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #tgTabBtn:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umSendT:hover { background:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; --ic:#cfe3ff; }
+    /* Saat filter TEMPO aktif: tombol Cash (Cetak & Kirim) dibuat redup, warnanya sama seperti tombol "Semua" */
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #tgTabBtnC,
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC,
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #tgTabBtnC:hover,
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC:hover { background:#dbeafe !important; color:#1e40af !important; border-color:#93c5fd !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#1e40af; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #tgTabBtnC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #tgTabBtnC:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC:hover { background:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; --ic:#cfe3ff; }
+    /* Tombol "Kosongkan" (semua tab): tanpa warna latar merah, tampilan netral seperti tombol biasa */
+    #tgClear.pb-btn.danger, #umClear.pb-btn.danger { background:#fff !important; color:var(--text) !important; border-color:var(--border) !important; }
+    #tgClear.pb-btn.danger:hover:not(:disabled), #umClear.pb-btn.danger:hover:not(:disabled) { background:#f0f0f0 !important; }
+    :root[data-theme="dark"] #tgClear.pb-btn.danger, :root[data-theme="dark"] #umClear.pb-btn.danger { background:#161b22 !important; }
+    :root[data-theme="dark"] #tgClear.pb-btn.danger:hover:not(:disabled), :root[data-theme="dark"] #umClear.pb-btn.danger:hover:not(:disabled) { background:#21262d !important; }
+    /* Saat filter SEMUA aktif: tombol Cetak Tagihan Cash/Tempo & Uang Masuk berwarna sama seperti "Data Penjualan" */
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC:hover,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtn,
+    body:has(.pay-seg button[data-pay=""].on) #tgTabBtn:hover { background:#dbeafe !important; color:#1e40af !important; border-color:#93c5fd !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#1e40af; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtnC:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtn,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #tgTabBtn:hover { background:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; --ic:#cfe3ff; }
+    /* Saat filter SEMUA aktif: tombol Kirim ke Tagihan Cash/Tempo (belum aktif) berwarna sama seperti "Data Penjualan" */
+    body:has(.pay-seg button[data-pay=""].on) #umSendC,
+    body:has(.pay-seg button[data-pay=""].on) #umSendC:hover,
+    body:has(.pay-seg button[data-pay=""].on) #umSendT,
+    body:has(.pay-seg button[data-pay=""].on) #umSendT:hover { background:#dbeafe !important; color:#1e40af !important; border-color:#93c5fd !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#1e40af; }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendC:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendT,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendT:hover { background:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; --ic:#cfe3ff; }
+    /* Tombol Uang Masuk: biru muda (belum aktif) sampai tombol Cetak Tagihan diklik, setelah itu oranye */
+    body:not(.tg-clicked) #umTabBtn, body:not(.tg-clicked) #umTabBtn:hover { background:#dbeafe !important; color:#1e40af !important; border-color:#93c5fd !important; box-shadow:none !important; transform:none; animation:none !important; --ic:#1e40af; }
+    :root[data-theme="dark"] body:not(.tg-clicked) #umTabBtn, :root[data-theme="dark"] body:not(.tg-clicked) #umTabBtn:hover { background:#1b3a5e !important; color:#cfe3ff !important; border-color:#388bfd !important; --ic:#cfe3ff; }
+    /* Judul kolom tabel Data Penjualan: selalu biru muda (sama seperti filter Semua), tidak berubah mengikuti Cash/Tempo */
+    #tab-lengkap:has(.pay-seg button[data-pay="CASH"].on) th, #tab-lengkap:has(.pay-seg button[data-pay="TEMPO"].on) th { background-color:#dbeafe; color:#1e40af; border-right:1px solid #93c5fd; border-bottom:1px solid #93c5fd; }
+    :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="CASH"].on) th, :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="TEMPO"].on) th { background-color:#1b3a5e; color:#cfe3ff; border-right-color:#388bfd; border-bottom-color:#388bfd; }
+    /* Tombol Kirim ke Tagihan yang tidak aktif: netral seperti "Kosongkan centang" (Semua: keduanya, Cash: Tempo, Tempo: Cash) */
+    body:has(.pay-seg button[data-pay=""].on) #umSendC,
+    body:has(.pay-seg button[data-pay=""].on) #umSendC:hover,
+    body:has(.pay-seg button[data-pay=""].on) #umSendT,
+    body:has(.pay-seg button[data-pay=""].on) #umSendT:hover,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umSendT,
+    body:has(.pay-seg button[data-pay="CASH"].on) #umSendT:hover,
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC,
+    body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC:hover { background:#fff !important; color:var(--text) !important; border-color:var(--border) !important; box-shadow:none !important; transform:none; animation:none !important; font-weight:400; font-size:.8rem; --ic:var(--text); }
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendC:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendT,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay=""].on) #umSendT:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umSendT,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="CASH"].on) #umSendT:hover,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC,
+    :root[data-theme="dark"] body:has(.pay-seg button[data-pay="TEMPO"].on) #umSendC:hover { background:#161b22 !important; color:var(--text) !important; border-color:var(--border) !important; --ic:var(--text); }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -4800,6 +4864,15 @@
   window.addEventListener('laporan-sync-state', function (e) { onState(e.detail); });
   try { onState(window.LaporanBackup && window.LaporanBackup.last); } catch (e) {}
   setTimeout(fallback, 20000);       // pengaman bila sinkron tidak berjalan sama sekali
+})();
+</script>
+<script>
+/* Setelah tombol Cetak Tagihan (Cash/Tempo) diklik, tombol Uang Masuk berwarna oranye */
+(function () {
+  ['tgTabBtn', 'tgTabBtnC'].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener('click', function () { document.body.classList.add('tg-clicked'); });
+  });
 })();
 </script>
 </body>
