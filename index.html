@@ -828,6 +828,29 @@
     tr.row-batal td.tj-merah, tr.row-batal td.tj-kuning { background:#f3f4f6 !important; }
     /* Tombol Kirim ke Tagihan: tidak bisa diklik saat belum ada faktur yang dicentang */
     button.btn-cyber:disabled, button.btn-cyber:disabled:hover { opacity:.45; cursor:not-allowed; transform:none; box-shadow:none; animation:none !important; }
+    /* Layar loading bertahap */
+    .ws { max-width:300px; margin:18px auto 0; text-align:left; }
+    .ws-bar { height:5px; border-radius:99px; background:var(--border,#e2e8f0); overflow:hidden; margin-bottom:12px; }
+    .ws-bar i { display:block; height:100%; width:4%; border-radius:99px; background:linear-gradient(90deg,#2563eb,#14b8a6); transition:width .35s ease; }
+    .ws ul { list-style:none; margin:0; padding:0; }
+    .ws li { position:relative; padding:3px 0 3px 24px; font-size:.88rem; color:var(--muted,#94a3b8); opacity:.55; transition:opacity .3s, color .3s; }
+    .ws li::before { content:""; position:absolute; left:3px; top:50%; width:10px; height:10px; margin-top:-6px; border-radius:50%; border:2px solid currentColor; box-sizing:content-box; }
+    .ws li.act { opacity:1; color:var(--primary,#1d4ed8); font-weight:600; }
+    .ws li.act::before { border-color:var(--primary,#1d4ed8) transparent var(--primary,#1d4ed8) var(--primary,#1d4ed8); animation:welcomeSpin .7s linear infinite; }
+    .ws li.done { opacity:1; color:#15803d; }
+    .ws li.done::before { content:"✓"; border:0; width:auto; height:auto; margin-top:-8px; font-size:.95rem; font-weight:700; line-height:1; }
+    :root[data-theme="dark"] .ws li.done { color:#4ade80; }
+    @media (prefers-reduced-motion: reduce) { .ws li.act::before { animation:none; } .ws-bar i { transition:none; } }
+    /* Peringatan faktur Tempo lewat jatuh tempo */
+    .tj-alert { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 8px; padding:7px 12px; border-radius:6px; font-size:.85rem; cursor:pointer; background:#fef2f2; color:#991b1b; border:1px solid #fca5a5; user-select:none; }
+    .tj-alert[hidden] { display:none; }
+    .tj-alert:hover { background:#fee2e2; }
+    .tj-alert > b { white-space:nowrap; font-weight:600; }
+    .tj-alert.on { background:#eff6ff; color:#1e40af; border-color:#93c5fd; }
+    .tj-alert.on:hover { background:#dbeafe; }
+    :root[data-theme="dark"] .tj-alert { background:#3b1414; color:#fecaca; border-color:#7f1d1d; }
+    :root[data-theme="dark"] .tj-alert:hover { background:#4a1a1a; }
+    :root[data-theme="dark"] .tj-alert.on { background:#1b3a5e; color:#cfe3ff; border-color:#388bfd; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -992,11 +1015,47 @@
       <div class="welcome-spin" aria-hidden="true"></div>
       <h2 id="welcomeTitle">Tunggu Sebentar..</h2>
       <p id="welcomeText">Ambil Data Server</p>
+      <div id="welcomeSteps" class="ws">
+        <div class="ws-bar"><i id="wsBar"></i></div>
+        <ul>
+          <li>Menyiapkan aplikasi</li>
+          <li>Memuat data harga &amp; pembatalan</li>
+          <li>Memuat Uang Masuk &amp; Tagihan</li>
+          <li>Memuat Cek Titip &amp; Belum Bayar</li>
+          <li>Memproses faktur penjualan</li>
+        </ul>
+      </div>
     </div>
+    <script>
+    /* Langkah loading bertahap di layar pembuka. STEP_MIN_MS = lama minimal tiap langkah tampil (ms); 0 = tanpa jeda. */
+    window.LS = (function () {
+      var STEP_MIN_MS = 180, items = [], bar = null;
+      var reduce = false; try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+      function init() {
+        var box = document.getElementById('welcomeSteps');
+        if (!box) return false;
+        items = Array.prototype.slice.call(box.querySelectorAll('li')); bar = document.getElementById('wsBar');
+        return true;
+      }
+      function mark(n, allDone) {
+        if (!items.length && !init()) return;
+        items.forEach(function (li, i) { li.className = (allDone || i < n) ? 'done' : (i === n ? 'act' : ''); });
+        if (bar) bar.style.width = (allDone ? 100 : Math.round(n / items.length * 100 + 4)) + '%';
+      }
+      return {
+        start: function () { mark(0); },
+        go: function (n) { mark(n); return (reduce || !STEP_MIN_MS) ? Promise.resolve() : new Promise(function (r) { setTimeout(r, STEP_MIN_MS); }); },
+        done: function () { mark(items.length, true); },
+        hide: function () { var b = document.getElementById('welcomeSteps'); if (b) b.style.display = 'none'; }
+      };
+    })();
+    window.LS.start();
+    </script>
 
     <!-- KONTEN TAB (Tabel) -->
     <div id="mainContent" style="display:none;">
       <div class="tab-content active" id="tab-lengkap">
+        <div id="tjAlert" class="tj-alert" role="button" tabindex="0" hidden></div>
         <div class="lengkap-bar">
           <select id="salesFilter" title="Filter sales"><option value="">Semua Sales</option></select>
           <div id="payWrap" class="pay-seg" role="group" aria-label="Filter pembayaran">
@@ -1986,6 +2045,50 @@
       });
     });
 
+    /* ===== Peringatan: faktur Tempo lewat jatuh tempo >= TJ_LIMIT hari ===== */
+    const TJ_LIMIT = 20;
+    let overdueOnly = false;
+    function tjLewat(r) {   // jumlah hari lewat jatuh tempo, atau null bila bukan Tempo / tanggal tidak valid
+      const tj = tglTempoOf(r), mj = String(tj).match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
+      if (!mj) return null;
+      const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((t0 - new Date(2000 + +mj[3], +mj[2] - 1, +mj[1])) / 86400000);
+    }
+    function tjIsLate(r) {
+      const fk = fkey(r);
+      if (!fk || batalMap[fk] || umSet.has(fk)) return false;
+      const d = tjLewat(r);
+      return d !== null && d >= TJ_LIMIT;
+    }
+    function tjAlertUpdate() {
+      const box = document.getElementById('tjAlert');
+      if (!box) return;
+      const seen = new Set(); let sum = 0;
+      try {
+        allData.forEach(r => {
+          if (!isTempo(r) || !tjIsLate(r)) return;
+          const fk = fkey(r); if (seen.has(fk)) return;
+          seen.add(fk); sum += invTotals.get(fk) || 0;
+        });
+      } catch (e) {}
+      if (overdueOnly) {
+        box.hidden = false; box.className = 'tj-alert on';
+        box.innerHTML = '<span>🔎 Menampilkan hanya faktur Tempo lewat ' + TJ_LIMIT + '+ hari (' + seen.size + ' faktur)</span><b>✕ Tampilkan semua</b>';
+      } else if (seen.size) {
+        box.hidden = false; box.className = 'tj-alert';
+        box.innerHTML = '<span>⚠ <b>' + seen.size + ' faktur Tempo</b> lewat jatuh tempo ' + TJ_LIMIT + '+ hari · total <b>' + formatNum(sum) + '</b></span><b>Klik untuk lihat ›</b>';
+      } else { box.hidden = true; }
+    }
+    function tjAlertToggle() {
+      const pf = document.getElementById('payFilter');
+      if (overdueOnly) { overdueOnly = false; }
+      else {
+        overdueOnly = true;
+        if (pf.value !== 'TEMPO') { pf.value = 'TEMPO'; pf.dispatchEvent(new Event('change')); return; }
+      }
+      tabState.lengkap.page = 1; applyFilter('lengkap'); renderTab('lengkap');
+    }
+
     function applyFilter(key) {
       const st = tabState[key];
       const q = st.search;
@@ -1998,6 +2101,7 @@
         const prod = document.getElementById('prodFilter')?.value || '';
         if (pay === 'CASH') base = base.filter(r => isCash(r));
         else if (pay === 'TEMPO') base = base.filter(r => isTempo(r));
+        if (overdueOnly && pay === 'TEMPO') base = base.filter(r => isTempo(r) && tjIsLate(r));
         if (prod === 'MINYAK') base = base.filter(r => MINYAK_RE.test(String(r.Produk || '')));
         else if (prod === 'RUPA') base = base.filter(r => !MINYAK_RE.test(String(r.Produk || '')));
       }
@@ -2070,8 +2174,12 @@
       populateSales();
       invalidateAll();
     }
+    (function () { const b = document.getElementById('tjAlert'); if (!b) return;
+      b.addEventListener('click', tjAlertToggle);
+      b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tjAlertToggle(); } }); })();
     document.getElementById('payFilter').addEventListener('change', () => {
       paySync();
+      if (document.getElementById('payFilter').value !== 'TEMPO') overdueOnly = false;
       payAutoMonth(document.getElementById('payFilter').value);
       tabState.lengkap.page = 1;
       applyFilter('lengkap');
@@ -2085,6 +2193,7 @@
 
     function renderTab(key) {
       if (key === 'uangmasuk' || key === 'tagihan' || key === 'panduan') return;
+      if (key === 'lengkap') { if (tabState.lengkap.dirty && overdueOnly) applyFilter('lengkap'); tjAlertUpdate(); }
       if (tabState[key].dirty) applyFilter(key);
       if (key === 'batal') { renderBatal(); return; }
       
@@ -4794,7 +4903,11 @@
     });
     tgpCount();
 
-    (window.libsReady || Promise.resolve()).then(loadBatal).then(loadHarga).then(umLoad).then(tgLoad).then(ttLoad).then(bbLoad).then(ibLoad).then(ctLoad).then(loadPJ).then(batalPurgeTagihan);
+    (window.libsReady || Promise.resolve())
+      .then(() => LS.go(1)).then(() => loadBatal()).then(() => loadHarga())
+      .then(() => LS.go(2)).then(() => umLoad()).then(() => tgLoad())
+      .then(() => LS.go(3)).then(() => ttLoad()).then(() => bbLoad()).then(() => ibLoad()).then(() => ctLoad())
+      .then(() => LS.go(4)).then(() => loadPJ()).then(() => LS.done()).then(() => batalPurgeTagihan());
   </script>
 <script>
 /* ===== Panduan: dibuka lewat Menu → Panduan Alur Kerja (juga saat data masih kosong) ===== */
@@ -4914,6 +5027,7 @@
   function fallback() {
     if (done) return; done = true;
     w.classList.remove('loading');
+    try { LS.hide(); } catch (e) {}
     t.textContent = 'Belum Ada Data';
     p.innerHTML = 'Klik <strong>Menu</strong> di pojok kanan atas → <strong>Upload File Excel</strong><br>untuk memulai. Bisa upload banyak file (per bulan).';
     /* Data kosong setelah sinkron (device baru / Incognito): langsung tampilkan popup isi kode sync.
