@@ -858,6 +858,9 @@
     body.intro-play #tabs { animation:introIn .4s ease both; }
     body.intro-play #tab-lengkap .tj-alert, body.intro-play #tab-lengkap .lengkap-bar { animation:introIn .4s ease .12s both; }
     body.intro-play #tab-lengkap .table-wrapper, body.intro-play #tab-lengkap .pagination { animation:introIn .45s ease .26s both; }
+    .tj-alert .tj-x { margin-left:4px; padding:0 6px; border:0; border-radius:4px; background:transparent; color:inherit; font-size:.95rem; line-height:1.4; cursor:pointer; opacity:.7; }
+    .tj-alert .tj-x:hover { opacity:1; background:rgba(0,0,0,.08); }
+    .tj-alert > b + .tj-x { margin-left:6px; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -2069,6 +2072,7 @@
     /* ===== Peringatan: faktur Tempo lewat jatuh tempo >= TJ_LIMIT hari ===== */
     const TJ_LIMIT = 20;
     let overdueOnly = false;
+    let tjDismissed = false; try { tjDismissed = sessionStorage.getItem('tjDismiss') === '1'; } catch (e) {}
     function tjLewat(r) {   // jumlah hari lewat jatuh tempo, atau null bila bukan Tempo / tanggal tidak valid
       const tj = tglTempoOf(r), mj = String(tj).match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
       if (!mj) return null;
@@ -2095,9 +2099,9 @@
       if (overdueOnly) {
         box.hidden = false; box.className = 'tj-alert on';
         box.innerHTML = '<span>🔎 Menampilkan hanya faktur Tempo lewat ' + TJ_LIMIT + '+ hari (' + seen.size + ' faktur)</span><b>✕ Tampilkan semua</b>';
-      } else if (seen.size) {
+      } else if (seen.size && !tjDismissed) {
         box.hidden = false; box.className = 'tj-alert';
-        box.innerHTML = '<span>⚠ <b>' + seen.size + ' faktur Tempo</b> lewat jatuh tempo ' + TJ_LIMIT + '+ hari · total <b>' + formatNum(sum) + '</b></span><b>Klik untuk lihat ›</b>';
+        box.innerHTML = '<span>⚠ <b>' + seen.size + ' faktur Tempo</b> lewat jatuh tempo ' + TJ_LIMIT + '+ hari · total <b>' + formatNum(sum) + '</b></span><b>Klik untuk lihat ›</b><button type="button" class="tj-x" title="Tutup peringatan" aria-label="Tutup peringatan">✕</button>';
       } else { box.hidden = true; }
     }
     function tjAlertToggle() {
@@ -2196,7 +2200,14 @@
       invalidateAll();
     }
     (function () { const b = document.getElementById('tjAlert'); if (!b) return;
-      b.addEventListener('click', tjAlertToggle);
+      b.addEventListener('click', e => {
+        if (e.target.closest && e.target.closest('.tj-x')) {
+          e.stopPropagation(); tjDismissed = true;
+          try { sessionStorage.setItem('tjDismiss', '1'); } catch (er) {}
+          b.hidden = true; return;
+        }
+        tjAlertToggle();
+      });
       b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tjAlertToggle(); } }); })();
     document.getElementById('payFilter').addEventListener('change', () => {
       paySync();
