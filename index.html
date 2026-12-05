@@ -541,6 +541,11 @@
     button.btn-cyber:hover { background:linear-gradient(180deg,var(--h1) 0%,var(--h2) 100%) !important; border-color:var(--hb) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.22), 0 4px 8px rgba(var(--gl),.3); transform:translateY(-1px); }
     button.btn-cyber:active { transform:translateY(1px); box-shadow:inset 0 2px 4px rgba(0,0,0,.4), 0 1px 1px rgba(0,0,0,.1); }
     button.btn-cyber.btn-cash  { --c1:#0d9488; --c2:#115e59; --cb:#0f766e; --h1:#14b8a6; --h2:#0d9488; --hb:#14b8a6; --ic:#5eead4; --gl:13,148,136; }
+    button.btn-cyber.btn-cash.um-btn.active { box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22), 0 0 0 2px #fff, 0 0 0 4px #0d9488; }   /* tab Cash aktif: cincin penanda */
+    button.btn-cyber.btn-cash.um-btn.tg-blink { animation:cyberPulse 1s ease-in-out infinite; }
+    button.btn-cyber.um-btn:not(.btn-cash):not(.btn-uang).active { box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22), 0 0 0 2px #fff, 0 0 0 4px #2563eb; }   /* tab Tempo aktif */
+    button.btn-cyber.btn-uang.um-btn.active { box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22), 0 0 0 2px #fff, 0 0 0 4px #d97706; }   /* tab Uang Masuk aktif */
+    button.btn-cyber.um-btn.tg-blink { animation:cyberPulse 1s ease-in-out infinite; }
     button.btn-cyber.btn-uang  { --c1:#d97706; --c2:#92400e; --cb:#92400e; --h1:#f59e0b; --h2:#d97706; --hb:#f59e0b; --ic:#fde68a; --gl:217,119,6; }
     button.btn-cyber.btn-print { --c1:#475569; --c2:#1e293b; --cb:#1e293b; --h1:#64748b; --h2:#475569; --hb:#64748b; --ic:#cbd5e1; --gl:71,85,105; }
     /* kedip saat ada faktur yang dicentang */
@@ -606,6 +611,11 @@
     #tgPaper .tg-fill { color:#4b5563 !important; border-color:#cbd5e1 !important; background:#f3f4f6 !important; }
     #tgPaper .tg-fill:hover { background:#e5e7eb !important; color:#1f2937 !important; }
     #tgPaper .tg-fill.on, #tgPaper .tg-fill.on:hover { background:#1976d2 !important; color:#fff !important; border-color:#0d5cb6 !important; }
+    /* Jarak antar tombol C / T / BB / ✕ dilonggarkan supaya tidak rapat */
+    #tgPaper .tg-fill { margin:0 4px 0 0 !important; padding:2px 8px !important; min-width:26px; line-height:1.3; }
+    #tgPaper .um-act { white-space:nowrap; }
+    #tgPaper .um-act input[type="checkbox"] { margin-right:8px; vertical-align:middle; }
+    #tgPaper .um-act button[data-act="del"] { margin-left:6px; padding:0 6px; }
     #tgPaper .tg-sent { color:#1b5e20; font-weight:700; }
     @media print {
       body.um-printing #tgPaper { min-width:0; zoom:.8; }
@@ -765,9 +775,9 @@
       <div class="tabs" id="tabs">
         <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
         <button type="button" class="tab um-btn active" data-tab="lengkap">Data Penjualan</button>
-        <button type="button" class="um-btn" id="tgTabBtnC">📋 Cetak Tagihan Cash <span class="tab-n" id="tgNC"></span></button>
-        <button type="button" class="um-btn" id="tgTabBtn">📋 Cetak Tagihan Tempo <span class="tab-n" id="tgN"></span></button>
-        <button type="button" class="um-btn" id="umTabBtn">💰 Uang Masuk <span class="tab-n" id="umN"></span></button>
+        <button type="button" class="um-btn btn-cyber btn-cash" id="tgTabBtnC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Cetak Tagihan Cash</span> <span class="tab-n" id="tgNC"></span></button>
+        <button type="button" class="um-btn btn-cyber" id="tgTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Cetak Tagihan Tempo</span> <span class="tab-n" id="tgN"></span></button>
+        <button type="button" class="um-btn btn-cyber btn-uang" id="umTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9.2c-.4-.8-1.4-1.3-2.8-1.3-1.6 0-2.6.8-2.6 1.9 0 2.7 5.4 1.4 5.4 4.1 0 1.2-1.1 2-2.8 2-1.4 0-2.5-.6-3-1.5M12 6.5v1.4M12 16.1v1.4"></path></svg><span>Uang Masuk</span> <span class="tab-n" id="umN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <div class="tab-gear" id="tabGear">
           <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
@@ -3544,7 +3554,7 @@
       groups.forEach(g => { const f = g.idx.map(i => tgItems[i].drop).find(x => x && String(x).trim()); g.drop = f ? String(f).trim() : ''; });   /* nama Dropping */
       return groups;
     }
-    const TG_COLGROUP = '<colgroup><col style="width:30px"><col style="width:128px"><col style="width:175px"><col style="width:165px"><col style="width:86px"><col style="width:80px"><col style="width:115px"><col style="width:100px"><col style="width:100px"><col style="width:72px"><col style="width:105px"><col class="um-noprint" style="width:120px"></colgroup>';
+    const TG_COLGROUP = '<colgroup><col style="width:30px"><col style="width:128px"><col style="width:175px"><col style="width:165px"><col style="width:86px"><col style="width:80px"><col style="width:115px"><col style="width:100px"><col style="width:100px"><col style="width:72px"><col style="width:105px"><col class="um-noprint" style="width:165px"></colgroup>';
     function tgRender() {
       const groups = tgGroups();
       const d = tgMeta.date ? new Date(tgMeta.date + 'T00:00:00') : new Date();
