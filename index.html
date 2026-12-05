@@ -2026,13 +2026,20 @@
       renderPagination(key, totalPages);
     }
 
-    /* Tgl Tempo = Tgl Faktur + 13 hari (sesuai faktur cetak), hanya untuk pembayaran Tempo */
+    /* Jatuh tempo = Tgl Faktur + 13 hari; kalau jatuh di hari Minggu, dimundurkan ke Sabtu (-1 hari) — sama dengan Excel Uang Masuk */
+    function jtDate(d) {
+      const j = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 13);
+      if (j.getDay() === 0) j.setDate(j.getDate() - 1);
+      return j;
+    }
+
+    /* Tgl Tempo = jtDate(Tgl Faktur), hanya untuk pembayaran Tempo */
     function tglTempoOf(r) {
       if (!/^tempo$/i.test(String(r.Pembayaran || '').trim())) return '';
       const m = String(r.Tanggal || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
       if (!m) return '';
       let y = +m[3]; if (y < 100) y += 2000;
-      const d = new Date(y, +m[2] - 1, +m[1]); d.setDate(d.getDate() + 13);
+      const d = jtDate(new Date(y, +m[2] - 1, +m[1]));
       return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getFullYear()).slice(-2);
     }
 
@@ -3406,7 +3413,7 @@
         if (tgSet.has(a.fk) || umSet.has(a.fk) || bbSet.has(a.fk)) { dup++; return; }
         const d = umParseDate(a.tglRaw);
         let jt = '';
-        if (tempo && d) { const j = new Date(d); j.setDate(j.getDate() + 13); jt = umFmtDate(j); }
+        if (tempo && d) { jt = umFmtDate(jtDate(d)); }
         let tagNilai = invTotals.get(a.fk) || (a.minyak + a.rupa), asalNilai = 0;
         const te = ttItems.find(x => x.fk === a.fk);   /* sudah pernah bayar sebagian (Cek Titip belum lunas) -> tagih sisanya */
         if (te && te.status !== 'L') { const aw = umNum(te.tagihan), ss = aw - ttPaid(te); if (ss > 0 && ss < aw) { tagNilai = ss; asalNilai = aw; } }
