@@ -2705,6 +2705,7 @@
       if (t.classList.contains('um-pick')) {
         if (t.checked) umPick.add(t.dataset.fk); else umPick.delete(t.dataset.fk);
         umUpdatePickN();
+        if (t.checked) stConfirmPick(t.dataset.fk, () => { t.checked = false; umPick.delete(t.dataset.fk); umUpdatePickN(); });   /* faktur sudah ada pembayaran/titip: konfirmasi dulu */
       } else if (t.classList.contains('um-pick-all')) {
         /* Centang semua hanya untuk tanggal yang sama (tanggal faktur paling atas di halaman ini).
            Saat dilepas, semua centang di halaman ini dilepas. */
@@ -2785,6 +2786,38 @@
       const go = m.querySelector('#stGo'); if (go) go.onclick = () => { stClose(); tgShow(I.tg.tab === 'T' ? 'T' : 'D'); };
       const rb = m.querySelector('#stRebill'); if (rb) rb.onclick = () => stRebill(fk);
       const sd = m.querySelector('#stSend'); if (sd) sd.onclick = async () => { stClose(); umPick.add(fk); await tgSend(kindSend); };
+    }
+    /* Centang faktur yang sudah pernah dibayar sebagian (titip): konfirmasi, lalu dicetak sesuai sisa tagihan */
+    function stConfirmPick(fk, onCancel) {
+      let I; try { I = stInfo(fk); } catch (e) { return; }
+      if (!I.f || !I.f['No. Faktur'] || !I.te || I.te.status === 'L' || I.sisa <= 0 || I.paid <= 0 || I.tg || umSet.has(fk)) return;
+      const old = document.getElementById('stPickModal'); if (old) old.remove();
+      const m = document.createElement('div'); m.id = 'stPickModal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px';
+      const fm = n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+      const td = 'padding:4px 8px;border:1px solid #ddd', th = 'padding:4px 8px;border:1px solid #ccc;background:#eee;color:#000';
+      const dFak = umParseDate(I.f.Tanggal), tglFak = dFak ? umFmtDate(dFak) : String(I.f.Tanggal || '');
+      const tabNm = /^tempo$/i.test(String(I.f.Pembayaran || '').trim()) ? 'Tempo' : 'Cash';
+      m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(620px,100%);max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
+        '<div style="padding:12px 16px;border-bottom:1px solid #ddd"><b style="font-size:1.05rem">Faktur ' + pe(I.f['No. Faktur']) + '</b>' +
+        '<div style="margin-top:6px;font-size:.88rem;line-height:1.5"><b>' + pe(I.f.Customer) + '</b> · ' + pe(I.f.Alamat) + ' · Sales: ' + pe(I.f.Sales) + ' · ' + pe(I.f.Pembayaran) + '</div></div>' +
+        '<div style="padding:10px 16px">' +
+        '<table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr><th style="' + th + ';text-align:left">Keterangan</th><th style="' + th + '">Tanggal</th><th style="' + th + ';text-align:right">Jumlah</th></tr></thead><tbody>' +
+        '<tr><td style="' + td + '">Faktur</td><td style="' + td + ';text-align:center">' + pe(tglFak) + '</td><td style="' + td + ';text-align:right">' + fm(I.awal) + '</td></tr>' +
+        I.rows.map(q => '<tr><td style="' + td + '">Titip ke ' + q.k + '</td><td style="' + td + ';text-align:center">' + (q.tgl ? pe(ttIsoToDmy(q.tgl)) : '') + '</td><td style="' + td + ';text-align:right">' + fm(q.bayar) + '</td></tr>').join('') +
+        '<tr><td style="' + td + ';font-weight:700">Sisa tagihan</td><td style="' + td + '"></td><td style="' + td + ';text-align:right;font-weight:700;color:#b91c1c">' + fm(I.sisa) + '</td></tr></tbody></table>' +
+        '<div style="margin-top:12px;padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;font-size:.9rem">Faktur ini sudah ada pembayaran/titip. Bila tetap dicentang, tagihan yang dicetak di <b>Cetak Tagihan ' + tabNm + '</b> hanya sebesar sisa: <b style="font-size:1.1em">' + fm(I.sisa) + '</b>.</div>' +
+        '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' +
+        '<button type="button" class="pb-btn" id="stPickOk" style="font-size:1.05rem;font-weight:600;padding:10px 18px;border-radius:8px">✔ Tetap Centang dan Cetak Sesuai Sisa Tagihan</button>' +
+        '<button type="button" class="pb-btn" id="stPickNo" style="font-size:1.05rem;padding:10px 18px;border-radius:8px">Batal</button></div></div></div>';
+      const done = ok => { document.removeEventListener('keydown', onKey, true); m.remove(); if (!ok && onCancel) onCancel(); };
+      const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+      document.addEventListener('keydown', onKey, true);
+      m.addEventListener('click', e => { if (e.target === m) done(false); });
+      document.body.appendChild(m);
+      m.querySelector('#stPickOk').onclick = () => done(true);
+      m.querySelector('#stPickNo').onclick = () => done(false);
+      m.querySelector('#stPickOk').focus();
     }
     async function stRebill(fk) {
       const I = stInfo(fk);
