@@ -3304,6 +3304,23 @@
       document.getElementById('tgDate').value = tgMeta.date || '';
     }
 
+    /* Peringatan sederhana (satu tombol OK) */
+    function tgAlertModal(title, bodyHtml) {
+      return new Promise(resolve => {
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+        ov.innerHTML = '<div role="alertdialog" aria-modal="true" style="background:#fff;color:#111;border:1.5px solid #111;border-radius:6px;width:min(460px,100%);padding:16px 20px 18px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:inherit">' +
+          '<div style="border:1.5px solid #b91c1c;color:#b91c1c;text-align:center;font-weight:800;letter-spacing:.5px;padding:10px 0;margin-bottom:14px">' + title + '</div>' +
+          '<div style="font-size:.92rem;line-height:1.5">' + bodyHtml + '</div>' +
+          '<div style="text-align:center;margin-top:18px"><button type="button" style="min-width:96px;padding:6px 14px;border:1.5px solid #111;background:#fff;font-weight:700;cursor:pointer;border-radius:3px">OK</button></div></div>';
+        const done = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(); };
+        const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); done(); } };
+        ov.addEventListener('click', e => { if (e.target.closest('button')) done(); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(ov);
+        ov.querySelector('button').focus();
+      });
+    }
     /* Data Penjualan -> Data Tagihan */
     async function tgSend(kind) {
       if (!umPick.size) { pbToast('Centang faktur dulu di Data Penjualan'); return; }
@@ -3348,6 +3365,15 @@
       await tgSave();
       renderTab('lengkap');
       const nm = kind === 'T' ? 'Tempo' : 'Cash';
+      if (skip) {   /* salah tombol: faktur Cash dikirim ke Tempo (atau sebaliknya) */
+        const salah = kind === 'T' ? 'Cash' : 'Tempo', benar = salah;
+        let body = '<div style="margin:6px 0"><b>' + skip + ' faktur Penjualan ' + salah + '</b> &mdash; <b style="color:#b91c1c">DATA TIDAK TERKIRIM</b></div>' +
+          '<div style="margin:6px 0">Penjualan ' + salah + ' seharusnya dikirim ke <b>Cetak Tagihan ' + benar + '</b>.</div>';
+        if (added) body += '<div style="margin:10px 0 0;padding-top:8px;border-top:1px solid #d1d5db">' + added + ' faktur ' + nm + ' berhasil dikirim ke Cetak Tagihan ' + nm + '.</div>';
+        if (dup) body += '<div style="margin:6px 0 0;color:#6b7280">' + dup + ' faktur sudah ada, dilewati.</div>';
+        await tgAlertModal('SALAH KIRIM', body);
+        return;
+      }
       pbToast((added ? '📋 ' + added + ' faktur dikirim ke Data Tagihan ' + nm : 'Tidak ada faktur ' + nm + ' baru yang dikirim') + (dup ? ' (' + dup + ' sudah ada, dilewati)' : '') + (skip ? ' · ' + skip + ' faktur ' + (kind === 'T' ? 'Cash' : 'Tempo') + ' tetap tercentang' : ''));
     }
 
@@ -3384,7 +3410,7 @@
       /* Tanpa pembayaran (CASH & TRANSFER kosong) tidak masuk Uang Masuk -> otomatis ke tab Belum Bayar */
       const unpaid = picked.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
       const list = picked.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
-      if (unpaid.length) {
+      {
         const isTitip = x => { const p = umNum(x.pc) + umNum(x.pt), k = String(x.ket || '').trim().toUpperCase(); return /^TITIP\b/.test(k) || (k === '' && p < umNum(x.tagihan)); };
         const nTitip = list.filter(isTitip).length;
         if (!(await tgConfirmSend(list.length - nTitip, nTitip, unpaid.length))) return;
