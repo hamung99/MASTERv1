@@ -3381,6 +3381,15 @@
     async function tgToUm() {
       const picked = tgItems.filter(x => x.tab === tgKind && tgPick.has(x.fk) && !umSet.has(x.fk) && !x.bbk);
       if (!picked.length) { pbToast('Centang faktur dulu di Data Tagihan'); return; }
+      /* Syarat kirim: kolom CATATAN wajib terisi (walau belum ada pembayaran, ketik manual mis. BATAL / BELUM BAYAR) */
+      const noNote = picked.filter(x => !String(x.ket || '').trim());
+      if (noNote.length) {
+        tgRender();
+        noNote.forEach(x => { const el = document.querySelector('#tgPaper .um-in[data-f="ket"][data-i="' + tgItems.indexOf(x) + '"]'); if (el) { el.style.background = '#fee2e2'; el.style.boxShadow = '0 0 0 1px #dc2626 inset'; el.dataset.wajib = '1'; } });
+        const first = document.querySelector('#tgPaper .um-in[data-wajib="1"]'); if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
+        pbToast('⚠️ ' + noNote.length + ' faktur CATATAN-nya masih kosong — wajib diisi dulu (mis. BATAL / BELUM BAYAR)');
+        return;
+      }
       /* Tanpa pembayaran (CASH & TRANSFER kosong) tidak masuk Uang Masuk -> otomatis ke tab Belum Bayar */
       const unpaid = picked.filter(x => !(umNum(x.pc) + umNum(x.pt) > 0));
       const list = picked.filter(x => umNum(x.pc) + umNum(x.pt) > 0);
@@ -3473,7 +3482,7 @@
           const payCell = f => lock ? '<td class="r">' + umFmt(it[f]) + '</td>'
             : '<td class="r"><input class="um-in n" data-i="' + i + '" data-f="' + f + '" inputmode="numeric" value="' + umFmt(it[f]) + '"></td>';
           const noteCell = lock ? '<td>' + umEsc(tgKetShow(it)) + '</td>'
-            : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="TITIP / catatan" value="' + umEsc(it.ket) + '"></td>';
+            : '<td><input class="um-in" data-i="' + i + '" data-f="ket" placeholder="Wajib Terisi" value="' + umEsc(it.ket) + '"></td>';
           h += '<tr class="tg-row"><td class="c">' + (k + 1) + '</td>' +
             '<td class="c">' + umEsc(it.noFaktur) + '</td>' +
             '<td>' + umEsc(it.toko) + '</td>' +
