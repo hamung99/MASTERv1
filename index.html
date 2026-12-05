@@ -2628,7 +2628,7 @@
         db.close();
         if (v) { umItems = Array.isArray(v.items) ? v.items : []; umMeta = v.meta || { date: '' }; }
       } catch (e) { console.error('Gagal memuat Uang Masuk:', e); }
-      if (!umMeta.date) umMeta.date = umTodayISO();
+      umMeta.date = umTodayISO();   /* setiap aplikasi dibuka, Tanggal laporan = hari ini (bisa diganti manual selama sesi) */
       umAfterChange();
     }
     async function umSave() {
