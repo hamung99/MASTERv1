@@ -686,6 +686,11 @@
     :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="CASH"].on) th { background-color:#115e59; }
     :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay="TEMPO"].on) th { background-color:#1e3a8a; }
     /* Filter Cash / Tempo yang aktif: warna & gaya sama dengan tombol "Kirim ke Tagihan Cash / Tempo" */
+    /* Posisi "Semua": tombol Semua + judul kolom memakai warna biru muda yang sama dengan tab Data Penjualan yang aktif */
+    .pay-seg button[data-pay=""].on, .pay-seg button[data-pay=""].on:hover { background:#dbeafe; color:#1e40af; }
+    #tab-lengkap:has(.pay-seg button[data-pay=""].on) th { background-color:#dbeafe; color:#1e40af; border-right:1px solid #93c5fd; border-bottom:1px solid #93c5fd; }
+    :root[data-theme="dark"] .pay-seg button[data-pay=""].on, :root[data-theme="dark"] .pay-seg button[data-pay=""].on:hover { background:#1b3a5e; color:#cfe3ff; }
+    :root[data-theme="dark"] #tab-lengkap:has(.pay-seg button[data-pay=""].on) th { background-color:#1b3a5e; color:#cfe3ff; border-right-color:#388bfd; border-bottom-color:#388bfd; }
     /* Tombol Cash / Tempo selalu berwarna seperti "Kirim ke Tagihan Cash / Tempo"; yang aktif lebih terang + garis putih di dalam, yang tidak aktif agak pudar */
     .pay-seg button[data-pay="CASH"], .pay-seg button[data-pay="TEMPO"] { color:#fff !important; border-right-color:rgba(255,255,255,.35) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.22); transition:filter .15s; }
     .pay-seg button[data-pay="CASH"], .pay-seg button[data-pay="CASH"]:hover { background:linear-gradient(180deg,#0d9488 0%,#115e59 100%) !important; }
@@ -2267,7 +2272,7 @@
         const selCancel = cur.filter(r => canSel(r) && !r._ib && sel.has(r._ik)), selRestore = cur.filter(r => canSel(r) && r._ib && sel.has(r._ik));
         const nActive = cur.filter(r => canSel(r) && !r._ib).length, nCancelled = cur.filter(r => r._ib).length;
         const sent = (typeof bbSet !== 'undefined' && bbSet.has(fk)) || (typeof tgSet !== 'undefined' && tgSet.has(fk)) || (typeof umSet !== 'undefined' && umSet.has(fk));
-        const th = 'padding:4px 8px;border:1px solid #ccc;background:#eee;text-align:center', td = 'padding:3px 8px;border:1px solid #ddd';
+        const th = 'padding:4px 8px;border:1px solid #ccc;background:#e5e7eb;color:#111827;font-weight:700;text-align:center', td = 'padding:3px 8px;border:1px solid #ddd';
         const rows = cur.map(r => {
           const strike = r._ib ? 'text-decoration:line-through;color:#9ca3af;' : (r._pair ? 'color:#9ca3af;' : '');
           return '<tr style="' + (r._ib ? 'background:#f3f4f6' : '') + '"><td style="' + td + ';text-align:center">' +
@@ -2282,10 +2287,13 @@
         }).join('');
         m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
           '<div style="padding:12px 16px;border-bottom:1px solid #ddd"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:1.05rem">Faktur ' + pe(f['No. Faktur']) + '</b><button type="button" id="ibX" class="pb-btn" style="margin-left:auto">✕ Tutup</button></div>' +
-          '<div style="margin-top:6px;font-size:.88rem;line-height:1.5">' + pe(f.Tanggal) + ' · <b>' + pe(f.Customer) + '</b> · ' + pe(f.Alamat) + ' · Sales: ' + pe(f.Sales) + ' · ' + pe(f.Pembayaran) + '</div>' +
-          '<div style="margin-top:6px;font-size:.95rem">Total faktur sekarang: <b>Rp ' + formatNum(tNow) + '</b>' + (tNow !== tOri ? ' <span style="color:#6b7280">(asli Rp ' + formatNum(tOri) + ')</span>' : '') + '</div>' +
+          '<div style="margin-top:8px;font-size:.88rem;line-height:1.5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px">' +
+            '<span>' + pe(f.Tanggal) + '</span><span><b>' + pe(f.Customer) + '</b></span><span>' + pe(f.Alamat) + '</span><span>Sales: ' + pe(f.Sales) + '</span><span>' + pe(f.Pembayaran) + '</span>' +
+            (tglTempoOf(f) ? '<span>JT: <b>' + pe(tglTempoOf(f)) + '</b></span>' : '') + '</div>' +
           (sent ? '<div style="margin-top:6px;padding:5px 8px;background:#fff7ed;border:1px solid #fdba74;border-radius:6px;font-size:.82rem">⚠ Faktur ini sudah dikirim ke Data Tagihan / Uang Masuk. Pembatalan di sini tidak mengubah angka yang sudah ada di sana.</div>' : '') + '</div>' +
-          '<div style="overflow:auto;padding:10px 16px"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr><th style="' + th + '"><input type="checkbox" id="ibAll" title="Pilih semua item"></th><th style="' + th + '">Produk</th><th style="' + th + '">Jumlah</th><th style="' + th + '">Satuan</th><th style="' + th + '">Harga Jual</th><th style="' + th + '">Disc</th><th style="' + th + '">Total</th><th style="' + th + '">Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<div style="overflow:auto;padding:10px 16px"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr><th style="' + th + '"><input type="checkbox" id="ibAll" title="Pilih semua item"></th><th style="' + th + '">Produk</th><th style="' + th + '">Jumlah</th><th style="' + th + '">Satuan</th><th style="' + th + '">Harga Jual</th><th style="' + th + '">Disc</th><th style="' + th + '">Total</th><th style="' + th + '">Status</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" style="padding:5px 8px;border:1px solid #ccc;background:#f3f4f6;text-align:right;font-weight:700">TOTAL FAKTUR</td>' +
+          '<td style="padding:5px 8px;border:1px solid #ccc;background:#f3f4f6;text-align:right;font-weight:700;font-size:.95rem">' + formatNum(tNow) + '</td>' +
+          '<td style="padding:5px 8px;border:1px solid #ccc;background:#f3f4f6;text-align:center;font-size:.78rem;color:#6b7280">' + (tNow !== tOri ? 'asli ' + formatNum(tOri) : '') + '</td></tr></tfoot></table></div>' +
           '<div style="padding:10px 16px;border-top:1px solid #ddd"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:.9rem">📝 Catatan</b>' +
           '<span id="ibNoteInfo" style="font-size:.78rem;color:#6b7280">' + (catatanMap[fk] ? 'Tersimpan ' + pe(new Date(catatanMap[fk].at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })) : 'Belum ada catatan') + '</span></div>' +
           '<textarea id="ibNote" rows="3" maxlength="2000" placeholder="Ketik catatan untuk faktur ini (mis. barang retur, janji bayar, dll)..." style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:.9rem;resize:vertical;background:#fff;color:#000">' + pe(noteDraft) + '</textarea>' +
