@@ -36,6 +36,8 @@
   var remindNeed = false, hasDataCache = null;
   var busy = false, restoring = false, pushT = null, unsynced = false, warnT = null;
   var LB = { last: { kind: 'busy', msg: 'Memeriksa data…' } };
+  var K_VIEW = 'lb_view';    // Mode Lihat Saja (per komputer/browser): tidak mengirim data ke server, tidak bisa mengedit, data baru diambil otomatis
+  function isView() { return lsGet(K_VIEW) === '1'; }
   window.LaporanBackup = LB;
 
   /* ---------- util ---------- */
@@ -73,6 +75,7 @@
     else if (k === 'offline' || !navigator.onLine) { txt = '📴 Offline — tersimpan di perangkat'; col = ['#fff3e0', '#e65100', '#ffb74d']; }
     else if (unsynced) { txt = '⏳ Menunggu dikirim…'; col = ['#e3f2fd', '#0d47a1', '#90caf9']; }
     else { var m = /Tersinkron\s*(\d{1,2}[:.]\d{2})?/.exec(st.msg || ''); txt = '☁️ Tersinkron' + (m && m[1] ? ' ' + m[1] : ''); col = ['#e8f5e9', '#1b5e20', '#a5d6a7']; }
+    if (isView()) txt = '👁 Lihat saja · ' + txt.replace('⚠ Belum tersimpan ke server — klik', '⚠ Gagal mengambil data — klik').replace('⏳ Menunggu dikirim…', '☁️ Tersinkron');
     b.textContent = txt; b.style.background = col[0]; b.style.color = col[1]; b.style.borderColor = col[2];
   }
   window.addEventListener('online', function () { try { updateBadge(); } catch (e) {} });
@@ -274,6 +277,7 @@
 
   /* ---------- KIRIM ---------- */
   function push(manual) {
+    if (isView()) return Promise.resolve(false);   // mode lihat saja: tidak pernah mengirim
     if (busy || restoring) return Promise.resolve(false);
     var code = getCode(manual);
     if (!code) { setState('empty', 'Kode sync belum diisi'); return Promise.resolve(false); }
@@ -364,7 +368,7 @@
               .then(function () { return putOthers(obj); })
               .then(function () { return idbClear(D_PARSE); })
               .then(function () { return localSig(); })
-              .then(function (L) { lsSet(K_REV, String(meta.rev || 0)); lsSet(K_SIG, L.sig); unsynced = false; hideWarn(); setState('busy', 'Data diterima, memuat ulang…'); setTimeout(function () { location.reload(); }, 300); return true; });
+              .then(function (L) { lsSet(K_REV, String(meta.rev || 0)); lsSet(K_SIG, L.sig); unsynced = false; hideWarn(); setState('busy', 'Data diterima, memuat ulang…'); setTimeout(function () { location.reload(); }, isView() ? 1500 : 300); return true; });
           });
       });
     }).catch(function (e) { busy = false; restoring = false; console.warn('Ambil gagal:', e); setState('error', errMsg(e)); return false; });
@@ -453,6 +457,7 @@
       '<h3 style="margin:0 0 .3rem;font-size:1.05rem">☁️ Backup / Sync Data' + (SFX ? ' — Tahun ' + YEAR : '') + '</h3>' +
       '<p style="margin:0 0 .6rem;font-size:.8rem;opacity:.75">Sinkron otomatis aktif bila kode sync sudah diisi (sama di semua perangkat). Mencakup file Excel, pembatalan faktur, harga beli, uang masuk, dan tagihan.</p>' +
       '<div id="lbStatus" style="font-size:.85rem;font-weight:600;padding:.45rem .6rem;border-radius:8px;background:rgba(128,128,128,.15);margin-bottom:.5rem"></div>' +
+      '<button type="button" id="lbView" style="' + btn + '"></button>' +
       '<button type="button" id="lbCode" style="' + btn + '">🔑 Isi / Ubah Kode Sync</button>' +
       '<button type="button" id="lbLink" style="' + btn + '">🔗 Salin Link Pemasangan (untuk perangkat lain)</button>' +
       '<button type="button" id="lbPush" style="' + btn + '">⬆️ Kirim ke Server sekarang</button>' +
@@ -477,6 +482,16 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt('Salin link ini (rahasia):', url); });
       else prompt('Salin link ini (rahasia):', url);
     };
+    $('lbView').onclick = function () {
+      if (isView()) {
+        if (!confirm('Matikan Mode Lihat Saja?\nKomputer ini akan bisa mengedit dan mengirim data ke server lagi.')) return;
+        lsSet(K_VIEW, ''); location.reload(); return;
+      }
+      if (unsynced) { alert('Masih ada perubahan di komputer ini yang belum terkirim ke server.\nKirim dulu (⬆️ Kirim ke Server sekarang), lalu aktifkan mode ini.'); return; }
+      if (!getCode(false)) { alert('Isi Kode Sync dulu (tombol 🔑) supaya komputer ini bisa mengambil data dari server.'); return; }
+      if (!confirm('Aktifkan Mode Lihat Saja?\n\n• Komputer ini TIDAK mengirim data ke server\n• Data tidak bisa diedit di sini\n• Data baru dari komputer lain diambil dan dimuat ulang otomatis\n\nLanjutkan?')) return;
+      lsSet(K_VIEW, '1'); location.reload();
+    };
     $('lbPush').onclick = function () { push(true); };
     $('lbPull').onclick = function () { pull(false); };
     $('lbExp').onclick = exportFile;
@@ -491,6 +506,9 @@
     ui().style.display = 'flex';
     var dd = document.getElementById('dropdown'); if (dd) dd.classList.remove('open', 'show', 'active');
     var s = document.getElementById('lbStatus'); if (s) s.textContent = LB.last.msg || (getCode(false) ? 'Siap' : 'Kode sync belum diisi');
+    var vb = document.getElementById('lbView');
+    if (vb) vb.textContent = isView() ? '👁 Mode Lihat Saja: AKTIF — klik untuk mematikan' : '👁 Aktifkan Mode Lihat Saja (komputer ini hanya melihat)';
+    ['lbPush', 'lbImp'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = isView() ? 'none' : 'block'; });
   };
   LB.close = function () { var ov = document.getElementById('lbOverlay'); if (ov) ov.style.display = 'none'; };
   LB.push = function () { return push(true); }; LB.pull = function () { return pull(false); };
@@ -498,7 +516,7 @@
 
   /* ---------- otomatis ---------- */
   function schedulePush() {
-    if (restoring || !getCode(false)) return;
+    if (restoring || isView() || !getCode(false)) return;
     clearTimeout(pushT);
     pushT = setTimeout(function () {
       if (busy || restoring) { schedulePush(); return; }   // sedang mengirim/memulihkan: coba lagi nanti
@@ -510,6 +528,7 @@
   }
   try {
     new BroadcastChannel('laporan-data' + SFX).onmessage = function () {
+      if (isView()) { hasDataCache = null; updateBadge(); return; }   // mode lihat saja: tidak ada yang perlu dikirim
       unsynced = true;                                   // ada perubahan yang belum sampai ke server
       hasDataCache = null; updateBadge();
       clearTimeout(warnT);
@@ -545,6 +564,7 @@
     return readFiles().then(function (f) { hasDataCache = f.length > 0; return hasDataCache; }).catch(function () { return false; });
   }
   function checkRemind() {
+    if (isView()) { remindNeed = false; hideRemind(); return; }   // komputer lihat saja tidak perlu pengingat cadangan
     var now = new Date(), today = ymd(now.getTime());
     if (ymd(+lsGet(K_BK) || 0) === today) { remindNeed = false; hideRemind(); return; }   // hari ini sudah disimpan
     var evening = now.getHours() >= EVE_H;
@@ -569,11 +589,47 @@
   setInterval(checkRemind, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(checkRemind, 800); });
 
+
+  /* ---------- Mode Lihat Saja: kunci tombol & kolom yang mengubah data (pengaman salah-klik, bukan keamanan) ---------- */
+  function installViewGuard() {
+    if (!isView()) return;
+    var INP = ['#hbHarga', '#hbStart', '#hbEnd', '#tgDate', '#umDate', '.um-in', '.tt-in', '.tg-drop', '#ibNote'];
+    var BTN = ['#fileInput', 'label[for="fileInput"]', '.btn-upload', '#delMonthBtn', '.del-btn', '#hbApply', '[data-hbdel]',
+      '#umSendC', '#umSendT', '#pbDo', '#pbUndo', '#ttLunas', '#ttBelum', '#ttDel', '.tt-tagih', '#bbBack', '#bbDel',
+      '#tgToUm', '#tgToBb', '#tgBatalBtn', '#tgBatalHari', '#tgBatalSelamanya', '#tgFillAll', '#tgPayClear', '#tgClear', '#tgpDel', '.tg-fill',
+      '#umFill', '#umSendCompact', '#umClear', '.um-act button', '#arRemove',
+      '#ibNoteSave', '#ibNoteDel', '#ibCancelSel', '#ibRestoreSel', '#ibCancelAll', '#ibRestoreAll', '#stRebill', '#stSend', '#stPickOk'];
+    var SEL = INP.concat(BTN).join(',');
+    var DATES = ['#hbStart', '#hbEnd', '#tgDate', '#umDate', '.tt-in[type="date"]'].join(',');
+    var st = document.createElement('style');
+    st.textContent = SEL + '{cursor:not-allowed !important}' + BTN.join(',') + '{opacity:.45}' + DATES + '{pointer-events:none}';
+    (document.head || document.documentElement).appendChild(st);
+    var tT;
+    function toast() {
+      var t = document.getElementById('lbViewToast');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'lbViewToast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:10002;padding:.5rem .9rem;border-radius:10px;background:#263238;color:#fff;font:600 .85rem system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.3);max-width:calc(100vw - 24px);text-align:center';
+        t.textContent = '👁 Mode Lihat Saja: data tidak bisa diubah di komputer ini.';
+        document.body.appendChild(t);
+      }
+      t.style.display = 'block'; clearTimeout(tT); tT = setTimeout(function () { t.style.display = 'none'; }, 2500);
+    }
+    function hit(e) { var t = e.target; return t && t.closest ? t.closest(SEL) : null; }
+    function stop(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
+    ['click', 'dblclick', 'change', 'input', 'beforeinput', 'paste', 'cut'].forEach(function (n) {
+      document.addEventListener(n, function (e) { if (hit(e)) { stop(e); if (n === 'click' || n === 'beforeinput') toast(); } }, true);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && hit(e)) { stop(e); toast(); } }, true);
+    ['dragover', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { stop(e); if (n === 'drop') toast(); }, true); });   // cegah seret-lepas file Excel
+  }
+  installViewGuard();
+
   function startup() {
     if (busy || restoring) return;
     localSig().then(function (L) {
       var code = getCode(false), has = L.files.length > 0, dirty = L.sig !== lsGet(K_SIG);
-      if (has && dirty) unsynced = true;
+      if (has && dirty && !isView()) unsynced = true;
       if (!code) {
         setState(has ? 'ok' : 'empty', has ? 'Data ada di perangkat. Sync server belum aktif — isi kode sync.' : 'Kode sync belum diisi — perangkat baru belum terdaftar. Isi kode sync (🔑) atau buka Link Pemasangan.');
         if (!has) setTimeout(LB.open, 400);
@@ -582,14 +638,14 @@
       if (!navigator.onLine) { setState(has ? 'ok' : 'offline', has ? 'Offline — memakai data di perangkat' : 'Offline'); return; }
       return getRow(code, PFX + 'meta').then(function (meta) {
         var cr = meta ? (meta.rev || 0) : 0, lr = +lsGet(K_REV) || 0;
-        if (!meta) { if (has) return push(false); setState('empty', 'Belum ada data di server'); return; }
+        if (!meta) { if (has && !isView()) return push(false); setState('empty', 'Belum ada data di server'); return; }
         if (cr > lr) {
-          if (!has || !dirty) return pull(true);                                    // server lebih baru, perangkat tidak punya perubahan sendiri
+          if (isView() || !has || !dirty) return pull(true);                                    // server lebih baru, perangkat tidak punya perubahan sendiri
           setState('error', 'Perangkat ini dan server sama-sama berisi data berbeda. Pilih: Kirim atau Ambil.');
           setTimeout(LB.open, 400); return;
         }
         if (!has) { setState('empty', 'Belum ada data di perangkat. Pakai "Ambil dari Server" bila ingin memulihkan.'); return; }
-        if (dirty) return push(false);
+        if (dirty && !isView()) return push(false);
         setState('ok', '☁️ Tersinkron');
       });
     }).catch(function (e) { setState('error', errMsg(e)); });
@@ -597,6 +653,11 @@
   function poll() {          // cek berkala: ada data baru dari perangkat lain?
     if (busy || restoring || document.hidden || !navigator.onLine) return;
     var code = getCode(false); if (!code) return;
+    if (isView()) {            // mode lihat saja: ada data baru di server → ambil otomatis & muat ulang
+      return getRow(code, PFX + 'meta').then(function (meta) {
+        if (meta && (meta.rev || 0) > (+lsGet(K_REV) || 0)) pull(true);
+      }).catch(function () {});
+    }
     localSig().then(function (L) {
       if (L.sig !== lsGet(K_SIG)) { if (L.files.length) { unsynced = true; schedulePush(); } return; }
       unsynced = false; hideWarn();
@@ -616,7 +677,7 @@
     /* sore & file cadangan hari ini belum disimpan: tanya sekali per hari saat tab/aplikasi ditutup */
     if (remindNeed && lsGet(K_EXIT) !== ymd(Date.now())) { lsSet(K_EXIT, ymd(Date.now())); e.preventDefault(); e.returnValue = ''; return ''; }
   });
-  setInterval(poll, 60000);
+  setInterval(poll, isView() ? 30000 : 60000);
 
   /* Link pemasangan: buka  https://…/MASTERv1/#kode=KODE  sekali di perangkat baru → kode disimpan di perangkat ini,
      lalu langsung dihapus dari alamat browser (bagian # tidak pernah dikirim ke server GitHub). */

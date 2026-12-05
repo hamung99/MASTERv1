@@ -3309,8 +3309,10 @@
       if (!tgMeta.date || tgMeta._md !== t) { const ch = tgMeta.date !== t; tgMeta.date = t; return ch; }
       return false;
     }
+    /* Mode Lihat Saja (diatur di Menu → Backup / Sync Data): ganti hari hanya mengubah tampilan, tidak menyimpan / mengirim data */
+    function pjViewOnly() { try { return localStorage.getItem('lb_view') === '1'; } catch (e) { return false; } }
     function tgRollCheck() {
-      if (tgRollDate()) { tgAfterChange(); tgSave(); tgRender(); }
+      if (tgRollDate()) { tgAfterChange(); if (!pjViewOnly()) tgSave(); tgRender(); }
     }
     setInterval(tgRollCheck, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tgRollCheck(); });
