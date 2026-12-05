@@ -2131,9 +2131,9 @@
         const prod = document.getElementById('prodFilter')?.value || '';
         if (pay === 'CASH') base = base.filter(r => isCash(r));
         else if (pay === 'TEMPO') {
-          /* Aplikasi cetak tagihan: tombol Tempo hanya menampilkan faktur yang SUDAH jatuh tempo (JT hari ini atau lebih lama,
-             = faktur 13 hari ke belakang atau lebih lama). Faktur Tempo baru yang belum jatuh tempo disembunyikan. */
-          const n0 = new Date();
+          /* Aplikasi cetak tagihan: tombol Tempo hanya menampilkan faktur yang SUDAH jatuh tempo (JT sampai besok,
+             = faktur 12 hari ke belakang atau lebih lama). Faktur Tempo baru yang belum jatuh tempo disembunyikan. */
+          const n0 = new Date(); n0.setDate(n0.getDate() + 1);   /* batas = BESOK: faktur yang jatuh tempo besok sudah ikut tampil untuk disiapkan */
           const todayK0 = String(n0.getFullYear()) + String(n0.getMonth() + 1).padStart(2, '0') + String(n0.getDate()).padStart(2, '0');
           /* Bila filter tanggal atau kotak cari sedang dipakai, semua faktur Tempo boleh tampil (supaya bisa mencari faktur tanggal berapa pun) */
           const cariManual = !!(dateFrom || dateTo || q);
@@ -2158,7 +2158,7 @@
          yang belum jatuh tempo (setelah hari ini) ditaruh paling bawah, terdekat dulu.
          Sort stabil, jadi baris satu faktur tetap berdekatan. */
       if (key === 'lengkap' && (document.getElementById('payFilter')?.value || '') === 'TEMPO') {
-        const n = new Date();
+        const n = new Date(); n.setDate(n.getDate() + 1);   /* sama dengan batas tampil: JT besok ikut kelompok atas */
         const todayK = String(n.getFullYear()) + String(n.getMonth() + 1).padStart(2, '0') + String(n.getDate()).padStart(2, '0');
         base = base.slice().sort((a, b) => {
           const x = sortKey(tglTempoOf(a)), y = sortKey(tglTempoOf(b));
