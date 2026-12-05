@@ -1362,7 +1362,7 @@
         });
         db.close();
         try { new BroadcastChannel(BC_NAME).postMessage('penjualan'); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan data penjualan:', e); try { pbToast('Gagal menyimpan Data Penjualan permanen (penyimpanan penuh?)'); } catch (_) {} }
+      } catch (e) { console.error('Gagal menyimpan data penjualan:', e); pbSaveFail('Data Penjualan GAGAL disimpan permanen (penyimpanan penuh?). Data akan hilang setelah reload — simpan Excel sekarang.'); }
     }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     async function loadPJ() {
@@ -2211,7 +2211,7 @@
       let saved = true;
       try { await ibSave(); if (batalChanged) await saveBatal(true); } catch (e) { console.error(e); saved = false; }
       ibRefresh(); if (saved) batalPurgeTagihan();
-      if (!saved) { pbToast('⚠ Gagal menyimpan pembatalan — perubahan akan hilang setelah reload'); return; }
+      if (!saved) { pbSaveFail('Pembatalan GAGAL disimpan — perubahan akan hilang setelah reload.'); return; }
       pbToast(cancel ? '🚫 ' + ids.length + ' item dibatalkan — total faktur dikurangi' : '↩ ' + ids.length + ' item dikembalikan');
     }
     function ibClose() { const m = document.getElementById('ibModal'); if (m) m.remove(); document.removeEventListener('keydown', ibEsc); }
@@ -2294,6 +2294,22 @@
     }
     document.addEventListener('click', e => { const td = e.target.closest && e.target.closest('td.fk-link'); if (td && td.dataset.fk) ibOpenModal(td.dataset.fk); });
 
+    /* Peringatan GAGAL SIMPAN: tidak hilang sendiri, supaya tidak tertimpa notifikasi sukses */
+    function pbSaveFail(msg) {
+      try {
+        let b = document.getElementById('pbSaveFail');
+        if (!b) {
+          b = document.createElement('div'); b.id = 'pbSaveFail';
+          b.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100000;max-width:min(560px,94vw);background:#b91c1c;color:#fff;border-radius:8px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:.9rem;line-height:1.4;display:flex;gap:10px;align-items:flex-start';
+          b.innerHTML = '<div id="pbSaveFailTxt" style="flex:1"></div><button type="button" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:5px;padding:2px 10px;cursor:pointer;font-weight:700">Tutup</button>';
+          b.querySelector('button').onclick = () => { b.remove(); window.pbSaveFailed = false; };
+          document.body.appendChild(b);
+        }
+        const t = b.querySelector('#pbSaveFailTxt'), line = '⚠ ' + msg;
+        if (!t.textContent.includes(line)) t.innerHTML += (t.innerHTML ? '<br>' : '') + line.replace(/</g, '&lt;');
+        window.pbSaveFailed = true;
+      } catch (e) { try { alert(msg); } catch (_) {} }
+    }
     function pbToast(t) {
       const e = document.getElementById('pbToast'); e.textContent = t; e.classList.add('show');
       clearTimeout(pbToast._t); pbToast._t = setTimeout(() => e.classList.remove('show'), 3500);
@@ -2670,7 +2686,7 @@
           });
         } finally { db.close(); }
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('um'); bc.close(); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan Uang Masuk:', e); pbToast('Gagal menyimpan Uang Masuk permanen'); }
+      } catch (e) { console.error('Gagal menyimpan Uang Masuk:', e); pbSaveFail('Uang Masuk GAGAL disimpan permanen. Perubahan akan hilang setelah reload — simpan Excel sekarang.'); }
     }
     function umAfterChange() {
       umSet = new Set(umItems.map(x => x.fk));
@@ -3320,7 +3336,7 @@
           });
         } finally { db.close(); }
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('tg'); bc.close(); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan Data Tagihan:', e); pbToast('Gagal menyimpan Data Tagihan permanen'); }
+      } catch (e) { console.error('Gagal menyimpan Data Tagihan:', e); pbSaveFail('Data Tagihan GAGAL disimpan permanen. Perubahan akan hilang setelah reload.'); }
     }
     /* Penanda kedip tombol Cetak Tagihan (disimpan supaya tetap ada setelah reload) */
     const TGNEW_KEY = 'tgNew-v1' + DB_SFX;
@@ -3475,6 +3491,7 @@
       if (unpaid.length) await tgSave();
       arsipSaveTg(tgKind); arsipSaveUm();
       tgRender(); renderTab('lengkap');
+      if (window.pbSaveFailed) return;   /* ada simpan gagal: biarkan peringatan merah tampil, jangan ditimpa notifikasi sukses */
       pbToast('💰 ' + list.length + ' faktur dikirim ke Uang Masuk' + (unpaid.length ? ' · ⏳ ' + unpaid.length + ' faktur belum bayar → dipindah ke Belum Bayar' : ''));
     }
     document.getElementById('tgToUm').addEventListener('click', tgToUm);
@@ -3869,7 +3886,7 @@
         ttItems = (v && Array.isArray(v.items)) ? v.items : [];
         ttDeleted = (v && Array.isArray(v.deleted)) ? v.deleted : [];
         ttLoadOk = true;
-      } catch (e) { console.error('Gagal memuat Cek Titip:', e); pbToast('Gagal memuat Cek Titip — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
+      } catch (e) { console.error('Gagal memuat Cek Titip:', e); pbSaveFail('Cek Titip gagal dimuat — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
       umItems.forEach(it => ttSyncUmItem(it, false, true));   /* faktur TITIP yang sudah ada di Uang Masuk ikut tercatat (kecuali yang sengaja dihapus) */
       ttAfterChange();
     }
@@ -3885,7 +3902,7 @@
           });
         } finally { db.close(); }
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('tt'); bc.close(); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan Cek Titip:', e); pbToast('Gagal menyimpan Cek Titip permanen'); }
+      } catch (e) { console.error('Gagal menyimpan Cek Titip:', e); pbSaveFail('Cek Titip GAGAL disimpan permanen. Perubahan akan hilang setelah reload.'); }
     }
     let _ttT; function ttSaveSoon() { clearTimeout(_ttT); _ttT = setTimeout(ttSave, 400); }
     function ttAfterChange() {
@@ -4134,11 +4151,11 @@
         db.close();
         bbItems = (v && Array.isArray(v.items)) ? v.items : [];
         bbLoadOk = true;
-      } catch (e) { console.error('Gagal memuat Belum Bayar:', e); pbToast('Gagal memuat Belum Bayar — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
+      } catch (e) { console.error('Gagal memuat Belum Bayar:', e); pbSaveFail('Belum Bayar gagal dimuat — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
       bbAfterChange();
     }
     async function bbSave() {
-      if (!bbLoadOk) { pbToast('Belum Bayar tidak disimpan (data gagal dimuat). Muat ulang halaman.'); return; }
+      if (!bbLoadOk) { pbSaveFail('Belum Bayar tidak disimpan (data gagal dimuat). Muat ulang halaman.'); return; }
       try {
         const db = await bbOpen();
         try {
@@ -4149,7 +4166,7 @@
           });
         } finally { db.close(); }
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('bb'); bc.close(); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan Belum Bayar:', e); pbToast('Gagal menyimpan Belum Bayar permanen'); }
+      } catch (e) { console.error('Gagal menyimpan Belum Bayar:', e); pbSaveFail('Belum Bayar GAGAL disimpan permanen. Perubahan akan hilang setelah reload.'); }
     }
     let _bbT; function bbSaveSoon() { clearTimeout(_bbT); _bbT = setTimeout(bbSave, 400); }
     function bbAfterChange() {
@@ -4301,7 +4318,7 @@
         batalMap[x.fk] = { at: Date.now(), snap: { Tanggal: x.tgl || '', 'No. Faktur': x.noFaktur || '', Customer: x.toko || '', Sales: x.sales || '',
           Pembayaran: x.tab === 'T' ? 'Tempo' : 'Cash', detail: 'Dibatalkan dari Data Tagihan', nilai: umNum(x.tagihan), total: 0 } };
       });
-      try { await saveBatal(); } catch (e) { console.error(e); pbToast('⚠ Gagal menyimpan pembatalan permanen'); }
+      try { await saveBatal(); } catch (e) { console.error(e); pbSaveFail('Pembatalan GAGAL disimpan permanen.'); }
       ibRefresh();
       await batalPurgeTagihan();
       renderTab('lengkap');
@@ -4396,7 +4413,7 @@
           });
         } finally { db.close(); }
         try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('arsip'); bc.close(); } catch (e) {}
-      } catch (e) { console.error('Gagal menyimpan arsip:', e); }
+      } catch (e) { console.error('Gagal menyimpan arsip:', e); pbSaveFail('Arsip GAGAL disimpan.'); }
     }
     async function arsipSaveTg(kind) {
       const d = tgMeta.date || umTodayISO();
