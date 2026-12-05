@@ -851,6 +851,13 @@
     :root[data-theme="dark"] .tj-alert { background:#3b1414; color:#fecaca; border-color:#7f1d1d; }
     :root[data-theme="dark"] .tj-alert:hover { background:#4a1a1a; }
     :root[data-theme="dark"] .tj-alert.on { background:#1b3a5e; color:#cfe3ff; border-color:#388bfd; }
+    /* Transisi halus saat aplikasi pertama tampil: bagian atas dulu, lalu filter, lalu tabel */
+    body.intro-pending #tabs, body.intro-pending #tab-lengkap .tj-alert,
+    body.intro-pending #tab-lengkap .lengkap-bar, body.intro-pending #tab-lengkap .table-wrapper, body.intro-pending #tab-lengkap .pagination { opacity:0; }
+    @keyframes introIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+    body.intro-play #tabs { animation:introIn .4s ease both; }
+    body.intro-play #tab-lengkap .tj-alert, body.intro-play #tab-lengkap .lengkap-bar { animation:introIn .4s ease .12s both; }
+    body.intro-play #tab-lengkap .table-wrapper, body.intro-play #tab-lengkap .pagination { animation:introIn .45s ease .26s both; }
     /* Bar Data Penjualan: satu baris (kalau layar sempit, digeser ke samping, tidak turun ke baris baru) */
     .lengkap-bar { flex-wrap: nowrap; overflow-x: auto; gap: .4rem; }
     .lengkap-bar > * { flex: 0 0 auto; white-space: nowrap; }
@@ -1045,11 +1052,25 @@
       return {
         start: function () { mark(0); },
         go: function (n) { mark(n); return (reduce || !STEP_MIN_MS) ? Promise.resolve() : new Promise(function (r) { setTimeout(r, STEP_MIN_MS); }); },
-        done: function () { mark(items.length, true); },
-        hide: function () { var b = document.getElementById('welcomeSteps'); if (b) b.style.display = 'none'; }
+        done: function () {
+          mark(items.length, true);
+          var c = document.body.classList;
+          if (!c.contains('intro-pending')) return;
+          c.remove('intro-pending');
+          if (reduce) return;
+          c.add('intro-play');
+          setTimeout(function () { c.remove('intro-play'); }, 1500);
+        },
+        hide: function () {
+          var b = document.getElementById('welcomeSteps'); if (b) b.style.display = 'none';
+          document.body.classList.remove('intro-pending');
+        }
       };
     })();
     window.LS.start();
+    /* Transisi halus saat pertama tampil: elemen disembunyikan sampai data siap. Pengaman: dibuka paksa setelah 8 detik. */
+    document.body.classList.add('intro-pending');
+    setTimeout(function () { document.body.classList.remove('intro-pending'); }, 8000);
     </script>
 
     <!-- KONTEN TAB (Tabel) -->
