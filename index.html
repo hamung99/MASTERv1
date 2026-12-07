@@ -449,33 +449,11 @@
     :root[data-theme="dark"] .pb-btn:hover:not(:disabled) { background:#21262d; }
     :root[data-theme="dark"] .pb-btn.danger { background:#b3261e; color:#fff; }
 
-    /* === Menu Rubah Harga Beli === */
+    /* === Dropdown menu & input (dipakai Hapus Data) === */
     .dropdown { max-height: calc(100vh - 70px); overflow-y: auto; }
-    .hb-desc { font-size:.78rem; color:var(--muted); line-height:1.45; margin-bottom:.5rem; }
-    .hb-lbl { display:block; font-size:.72rem; color:var(--muted); margin:.35rem 0 .15rem; }
     .hb-in { width:100%; padding:.4rem .55rem; border:1px solid var(--border); border-radius:6px; font-size:.85rem; background:#fff; color:var(--text); font-family:inherit; margin-bottom:.1rem; }
     .hb-in:focus { outline:2px solid #bbdefb; border-color:#0d47a1; }
-    #hbProduk { margin-top:.5rem; }
-    #hbHarga { margin-top:.5rem; margin-bottom:.5rem; }
-    .btn-hb { background:#0d47a1; color:#fff; }
-    .btn-hb:hover { background:#0a3a85; }
-    .hb-info { margin-top:.5rem; padding:.4rem .55rem; border-radius:6px; background:#f1f5f9; font-size:.75rem; line-height:1.45; color:var(--text); }
-    .hb-info.warn { background:#fff8e1; color:#8d6e00; }
-    .hb-info.ok { background:#e8f5e9; color:#1b5e20; }
-    .hb-item { display:flex; align-items:flex-start; justify-content:space-between; gap:.4rem; padding:.35rem .4rem; border-radius:6px; font-size:.74rem; line-height:1.4; }
-    .hb-item:hover { background:#f5f5f5; }
-    .hb-item .t { flex:1; min-width:0; }
-    .hb-item .t b { word-break:break-word; }
-    .hb-item button { background:none; border:1px solid var(--border); border-radius:5px; padding:.1rem .45rem; font-size:.7rem; cursor:pointer; color:#c62828; white-space:nowrap; }
-    .hb-item button:hover { background:#ffebee; }
-    td.hb-mod { background:#fff8e1; color:#8d6e00; font-weight:600; cursor:help; }
     :root[data-theme="dark"] .hb-in { background:#0d1117; color:var(--text); border-color:var(--border); }
-    :root[data-theme="dark"] .hb-info { background:#21262d; }
-    :root[data-theme="dark"] .hb-info.warn { background:#3a2e12; color:#ffd58a; }
-    :root[data-theme="dark"] .hb-info.ok { background:#12301c; color:#7ee2a0; }
-    :root[data-theme="dark"] .hb-item:hover { background:#21262d; }
-    :root[data-theme="dark"] .hb-item button { color:#ff7b72; }
-    :root[data-theme="dark"] td.hb-mod { background:#3a2e12; color:#ffd58a; }
 
 
     /* === Tombol tab Uang Masuk (di luar dropdown) === */
@@ -1004,19 +982,6 @@
                 <div class="empty-files">Belum ada file</div>
               </div>
             </div>
-            <div class="dropdown-section" id="hbSection">
-              <h4>✏️ Menu Rubah Harga Beli</h4>
-              <p class="hb-desc">Fitur ini untuk edit massal. Pilih rentang tanggal (boleh satu hari saja, atau satu bulan penuh) + produk, lalu isi harga beli baru.</p>
-              <label class="hb-lbl" for="hbStart">Tanggal mulai</label>
-              <input type="date" class="hb-in" id="hbStart">
-              <label class="hb-lbl" for="hbEnd">Tanggal akhir</label>
-              <input type="date" class="hb-in" id="hbEnd">
-              <select class="hb-in" id="hbProduk"><option value="">Pilih produk...</option></select>
-              <input type="text" class="hb-in" id="hbHarga" inputmode="decimal" placeholder="Masukkan harga beli baru" autocomplete="off">
-              <button class="btn-sm btn-hb" id="hbApply" type="button">Ubah Harga Beli Produk</button>
-              <div class="hb-info" id="hbInfo">Pilih rentang tanggal + produk, isi harga beli baru.</div>
-              <div id="hbList"></div>
-            </div>
             <div class="dropdown-section" id="clearAllSection" style="display:none;">
               <h4>Hapus Data</h4>
               <select class="hb-in" id="delMonthSel"></select>
@@ -1347,12 +1312,7 @@
           </details>
 
           <details class="pg-sec">
-            <summary>10. Ubah Harga Beli (hanya bila diperlukan)</summary>
-            <p>Di <b>Menu → ✏️ Menu Rubah Harga Beli</b>: pilih rentang tanggal (boleh satu hari), pilih produk, isi harga beli baru, lalu klik <b>Ubah Harga Beli Produk</b>. File Excel asli tidak berubah. Perubahan bisa dibatalkan lewat tombol <b>↺ Batalkan</b> pada daftar perubahan.</p>
-          </details>
-
-          <details class="pg-sec">
-            <summary>11. Akhir hari</summary>
+            <summary>10. Akhir hari</summary>
             <ol>
               <li>Pastikan Tagihan sudah dicetak, Uang Masuk sudah dicetak dan terkirim ke COMPACT.</li>
               <li>Buka <b>Menu → ☁️ Backup / Sync Data</b> dan lakukan backup.</li>
@@ -1365,7 +1325,7 @@
             <ul>
               <li>Selalu <b>centang dulu</b> sebelum menekan tombol Kirim.</li>
               <li>Faktur yang sudah dikirim ke Uang Masuk tidak bisa dikirim dua kali, dan pembayarannya tidak ikut berubah saat Anda menekan Kosongkan Pembayaran.</li>
-              <li>Jangan menghapus bulan atau file di Menu tanpa persetujuan atasan. Pembatalan faktur dan perubahan harga beli tetap tersimpan walau data dihapus.</li>
+              <li>Jangan menghapus bulan atau file di Menu tanpa persetujuan atasan. Pembatalan faktur tetap tersimpan walau data dihapus.</li>
               <li>Data tersimpan di perangkat masing-masing. Lakukan backup rutin dan jangan menghapus data browser.</li>
             </ul>
           </details>
@@ -1661,7 +1621,7 @@
     }
 
     function clearAllData() {
-      if (!confirm('Hapus SEMUA data yang sudah diupload?\n\n(Pembatalan faktur dan perubahan harga beli tetap tersimpan.)')) return;
+      if (!confirm('Hapus SEMUA data yang sudah diupload?\n\n(Pembatalan faktur tetap tersimpan.)')) return;
       filesMap.clear();
       renderFileListMenu();
       processAllFiles();
@@ -1722,7 +1682,7 @@
       if (!v) { alert('Pilih dulu bulan yang ingin dihapus.'); return; }
       if (v === '*') { clearAllData(); return; }
       const p = v.split('-'), label = BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0];
-      if (!confirm('Hapus semua data penjualan bulan ' + label + '?\n\nData bulan lain tidak ikut terhapus.\n(Pembatalan faktur dan perubahan harga beli tetap tersimpan.)')) return;
+      if (!confirm('Hapus semua data penjualan bulan ' + label + '?\n\nData bulan lain tidak ikut terhapus.\n(Pembatalan faktur tetap tersimpan.)')) return;
       const btn = document.getElementById('delMonthBtn'); btn.disabled = true;
       const skipped = []; let total = 0;
       try {
@@ -1951,7 +1911,6 @@
         }
       })();
 
-      applyHargaOverrides();
       ibAssignKeys(); ibApplyState();   /* kunci item + terapkan item yang dibatalkan */
       allData.sort((a, b) => {
         const da = sortKey(a.Tanggal);
@@ -1962,7 +1921,6 @@
 
       populateDelMonths();
       buildTabData();
-      hbPopulate();
       globalSearch.value = '';
       renderTab(currentTab);
     }
@@ -2820,139 +2778,6 @@
     window.goPage = goPage;
     window.removeFile = removeFile;
     window.clearAllData = clearAllData;
-
-    /* ===================== MENU RUBAH HARGA BELI ===================== */
-    const HB_DB = 'pjharga-v1' + DB_SFX, HB_ST = 'pjharga-data';
-    let hargaItems = [];
-    function hbOpenDb() {
-      return new Promise((ok, no) => {
-        const q = indexedDB.open(HB_DB, 1);
-        q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(HB_ST)) q.result.createObjectStore(HB_ST); };
-        q.onsuccess = () => { const db = q.result; db.onversionchange = () => db.close(); ok(db); };
-        q.onerror = () => no(q.error);
-      });
-    }
-    async function loadHarga() {
-      try {
-        const db = await hbOpenDb();
-        const v = await new Promise((ok, no) => {
-          const r = db.transaction(HB_ST, 'readonly').objectStore(HB_ST).get('latest');
-          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
-        });
-        db.close();
-        hargaItems = (v && Array.isArray(v.items)) ? v.items : [];
-      } catch (e) { console.error('Gagal memuat perubahan harga beli:', e); hargaItems = []; }
-    }
-    async function saveHarga() {
-      const db = await hbOpenDb();
-      try {
-        await new Promise((ok, no) => {
-          const tx = db.transaction(HB_ST, 'readwrite');
-          tx.objectStore(HB_ST).put({ items: hargaItems }, 'latest');
-          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
-        });
-      } finally { db.close(); }
-      try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('penjualan'); bc.close(); } catch (e) {}
-    }
-    function applyHargaOverrides() {
-      if (!hargaItems.length) return;
-      allData = allData.map(r => {
-        const k = sortKey(r.Tanggal), pr = normProd(r.Produk);
-        let hb = null;
-        for (const o of hargaItems) { if (o.prod === pr && k >= o.start && k <= o.end) hb = o.harga; }
-        return hb === null ? r : Object.assign({}, r, { 'Harga Beli': hb, _hbOrig: r._hbOrig !== undefined ? r._hbOrig : r['Harga Beli'] });
-      });
-    }
-
-    const hbEl = id => document.getElementById(id);
-    const isoKey = v => String(v || '').replace(/-/g, '');
-    function ymdLabel(k) { return k && k.length === 8 ? k.slice(6) + '/' + k.slice(4, 6) + '/' + k.slice(2, 4) : ''; }
-    function hbParse(v) {
-      const s = String(v || '').replace(/[^0-9,]/g, '');
-      if (!s) return 0;
-      const n = parseFloat(s.replace(',', '.'));
-      return isNaN(n) ? 0 : n;
-    }
-    function hbPopulate() {
-      const sel = hbEl('hbProduk'); if (!sel) return;
-      const prev = sel.value;
-      const m = new Map();
-      allData.forEach(r => { const k = normProd(r.Produk); if (k && !m.has(k)) m.set(k, r.Produk); });
-      const arr = [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
-      sel.innerHTML = '<option value="">Pilih produk...</option>' +
-        arr.map(([k, n]) => '<option value="' + pe(k) + '">' + pe(n) + '</option>').join('');
-      if (m.has(prev)) sel.value = prev;
-      hbRenderList(); hbPreview();
-    }
-    function hbMatches(startK, endK, prod) {
-      return allData.filter(r => { const k = sortKey(r.Tanggal); return normProd(r.Produk) === prod && k >= startK && k <= endK; });
-    }
-    function hbSetInfo(html, kind) { const e = hbEl('hbInfo'); e.className = 'hb-info' + (kind ? ' ' + kind : ''); e.innerHTML = html; }
-    function hbPreview() {
-      const s = isoKey(hbEl('hbStart').value), e = isoKey(hbEl('hbEnd').value), prod = hbEl('hbProduk').value;
-      if (!allData.length) { hbSetInfo('Belum ada data. Upload file Excel dulu.', 'warn'); return; }
-      if (!s || !e || !prod) { hbSetInfo('Pilih rentang tanggal + produk, isi harga beli baru.'); return; }
-      if (e < s) { hbSetInfo('Tanggal akhir tidak boleh sebelum tanggal mulai.', 'warn'); return; }
-      const rows = hbMatches(s, e, prod);
-      if (!rows.length) { hbSetInfo('Tidak ada penjualan produk ini pada rentang tanggal tersebut.', 'warn'); return; }
-      const hbs = rows.map(r => r['Harga Beli']);
-      const mn = Math.min(...hbs), mx = Math.max(...hbs);
-      const fk = new Set(rows.map(r => fkey(r))).size;
-      hbSetInfo('<b>' + rows.length + ' baris</b> (' + fk + ' faktur) akan diubah. Harga beli sekarang: <b>' + (mn === mx ? formatNum(mn) : formatNum(mn) + ' – ' + formatNum(mx)) + '</b>.');
-    }
-    function hbRenderList() {
-      const box = hbEl('hbList'); if (!box) return;
-      if (!hargaItems.length) { box.innerHTML = ''; return; }
-      const h = hargaItems.slice().reverse().map(o =>
-        '<div class="hb-item"><div class="t"><b>' + pe(o.label || o.prod) + '</b><br>' +
-        ymdLabel(o.start) + (o.start === o.end ? '' : ' – ' + ymdLabel(o.end)) + ' → <b>Rp ' + formatNum(o.harga) + '</b></div>' +
-        '<button type="button" data-hbdel="' + o.id + '" title="Batalkan perubahan ini (harga kembali ke data Excel)">↺ Batalkan</button></div>').join('');
-      box.innerHTML = '<h4 style="margin:.7rem 0 .25rem">Perubahan aktif (' + hargaItems.length + ')</h4>' + h;
-    }
-    async function hbApplyClick() {
-      const s = isoKey(hbEl('hbStart').value), e = isoKey(hbEl('hbEnd').value), prod = hbEl('hbProduk').value;
-      const harga = hbParse(hbEl('hbHarga').value);
-      if (!allData.length) { hbSetInfo('Belum ada data. Upload file Excel dulu.', 'warn'); return; }
-      if (!s || !e) { hbSetInfo('Isi tanggal mulai dan tanggal akhir.', 'warn'); return; }
-      if (e < s) { hbSetInfo('Tanggal akhir tidak boleh sebelum tanggal mulai.', 'warn'); return; }
-      if (!prod) { hbSetInfo('Pilih produk dulu.', 'warn'); return; }
-      if (!(harga > 0)) { hbSetInfo('Masukkan harga beli baru yang valid (lebih dari 0).', 'warn'); return; }
-      const rows = hbMatches(s, e, prod);
-      if (!rows.length) { hbSetInfo('Tidak ada penjualan produk ini pada rentang tanggal tersebut.', 'warn'); return; }
-      const label = rows[0].Produk;
-      if (!confirm('Ubah harga beli "' + label + '" menjadi Rp ' + formatNum(harga) + '?\n\nTanggal: ' + ymdLabel(s) + (s === e ? '' : ' s/d ' + ymdLabel(e)) + '\nBaris terpengaruh: ' + rows.length + '\n\nFile Excel asli tidak berubah, perubahan ini bisa dibatalkan.')) return;
-      hargaItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), start: s, end: e, prod: prod, label: label, harga: harga, n: rows.length, at: Date.now() });
-      let saved = true;
-      try { await saveHarga(); } catch (err) { console.error(err); saved = false; }
-      hbEl('hbHarga').value = '';
-      await processAllFiles();
-      hbSetInfo(saved ? '✓ Harga beli <b>' + String(label).replace(/</g, '&lt;') + '</b> diubah menjadi <b>Rp ' + formatNum(harga) + '</b> pada ' + rows.length + ' baris.' : 'Berubah di layar, tapi gagal disimpan permanen.', saved ? 'ok' : 'warn');
-      pbToast(saved ? '✓ Harga beli diubah (' + rows.length + ' baris)' : 'Gagal disimpan permanen');
-    }
-    async function hbUndo(id) {
-      const o = hargaItems.find(x => x.id === id); if (!o) return;
-      if (!confirm('Batalkan perubahan harga beli "' + (o.label || o.prod) + '" (Rp ' + formatNum(o.harga) + ')?\nHarga kembali ke data Excel.')) return;
-      hargaItems = hargaItems.filter(x => x.id !== id);
-      let saved = true;
-      try { await saveHarga(); } catch (err) { console.error(err); saved = false; }
-      await processAllFiles();
-      pbToast(saved ? '↺ Perubahan dibatalkan' : 'Berubah di layar, tapi gagal disimpan permanen');
-    }
-    (function hbInit() {
-      const sec = hbEl('hbSection');
-      sec.addEventListener('click', e => e.stopPropagation());
-      ['hbStart', 'hbEnd', 'hbProduk'].forEach(id => hbEl(id).addEventListener('change', hbPreview));
-      hbEl('hbHarga').addEventListener('input', e => {
-        let v = e.target.value.replace(/[^0-9,]/g, '');
-        const i = v.indexOf(',');
-        if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/,/g, '').slice(0, 2);
-        const ip = (i === -1 ? v : v.slice(0, i)).replace(/^0+(?=\d)/, '');
-        e.target.value = (ip ? Number(ip).toLocaleString('id-ID') : (i !== -1 ? '0' : '')) + (i === -1 ? '' : v.slice(i));
-      });
-      hbEl('hbHarga').addEventListener('keydown', e => { if (e.key === 'Enter') hbApplyClick(); });
-      hbEl('hbApply').addEventListener('click', hbApplyClick);
-      hbEl('hbList').addEventListener('click', e => { const b = e.target.closest('[data-hbdel]'); if (b) hbUndo(b.dataset.hbdel); });
-    })();
 
     /* ===== Tab sebagai dropdown ===== */
     (function tabDropdown() {
@@ -4959,7 +4784,7 @@
     tgpCount();
 
     (window.libsReady || Promise.resolve())
-      .then(() => LS.go(1)).then(() => loadBatal()).then(() => loadHarga())
+      .then(() => LS.go(1)).then(() => loadBatal())
       .then(() => LS.go(2)).then(() => umLoad()).then(() => tgLoad())
       .then(() => LS.go(3)).then(() => ttLoad()).then(() => bbLoad()).then(() => ibLoad()).then(() => ctLoad())
       .then(() => LS.go(4)).then(() => loadPJ()).then(() => LS.done()).then(() => batalPurgeTagihan());
