@@ -1167,6 +1167,7 @@
           <div class="pb-bar" style="gap:8px">
             <button type="button" class="um-btn" id="tgSubA">📝 Daftar Aktif</button>
             <select id="tgpSel" style="padding:5px;min-width:260px"></select>
+            <button type="button" class="pb-btn" id="tgpExcel" title="Simpan daftar tagihan tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="pb-btn" id="tgpPrint" title="Cetak ulang dan otomatis mengunduh file Excel-nya">🖨 Cetak Ulang</button>
             <button type="button" class="pb-btn danger" id="tgpDel">Hapus</button>
             <span id="tgpInfo" style="color:#666;font-size:.85rem"></span>
@@ -1264,7 +1265,7 @@
               <li>Klik <b>🖨 Cetak ▾</b> lalu pilih <b>Landscape</b> (1 tabel per halaman) atau <b>Portrait hemat</b> (beberapa tabel per halaman).</li>
               <li>Saat Cetak ditekan, file Excel ikut terunduh otomatis dan salinan daftar tersimpan di sub-tab <b>🖨 Sudah Dicetak</b>.</li>
               <li>Tombol lain: <b>📥 Simpan Excel</b> (tanpa mencetak, 1 sheet per salesman) dan <b>📚 Arsip</b> (lihat atau cetak ulang tagihan tanggal sebelumnya).</li>
-              <li>Perlu cetak ulang? Buka <b>🖨 Sudah Dicetak</b>, pilih tanggalnya, klik <b>🖨 Cetak Ulang</b>.</li>
+              <li>Perlu cetak ulang? Buka <b>🖨 Sudah Dicetak</b>, pilih tanggalnya, klik <b>🖨 Cetak Ulang</b>. Ingin Excel-nya saja? Klik <b>📥 Simpan Excel</b> di sebelahnya.</li>
             </ol>
             <p class="pg-note">Pembuatan file Excel butuh internet. Bila offline, mencetak tetap jalan tetapi Excel tidak ikut tersimpan.</p>
           </details>
@@ -1289,7 +1290,7 @@
               <li>Periksa dan koreksi angka atau keterangan langsung di tabel. Tombol ⇄ memindahkan faktur antara Cash dan Tempo, tombol ✕ menghapusnya dari laporan.</li>
               <li>Klik <b>🖨 Cetak</b> untuk mencetak (Excel ikut terunduh), atau <b>📥 Simpan Excel</b> untuk menyimpan saja.</li>
               <li>Klik <b>📤 Kirim ke COMPACT</b> agar data masuk ke tab UM-MASTER di aplikasi COMPACT. Pertama kali akan diminta <b>Kode Sinkron COMPACT</b> (samakan dengan kode di aplikasi COMPACT), cukup diisi sekali per perangkat. Butuh internet.</li>
-              <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang.</li>
+              <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang. Pilih tanggalnya, lalu klik <b>📥 Simpan Excel</b> untuk mengunduh file Excel tanpa mencetak.</li>
             </ol>
           </details>
 
@@ -4682,6 +4683,7 @@
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #ddd">' +
         '<b style="font-size:1.05rem">📚 ' + title + '</b>' +
         '<select id="arSel" style="padding:5px;min-width:260px"></select>' +
+        '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
         '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
         '<button type="button" class="pb-btn danger" id="arRemove">Hapus arsip ini</button>' +
         '<span id="arInfo" style="color:#666;font-size:.85rem"></span>' +
@@ -4709,6 +4711,10 @@
         sel.innerHTML = h + '</optgroup>';
       }
       sel.onchange = show; show();
+      document.getElementById('arExcel').onclick = async () => {
+        const it = list.find(x => x.key === sel.value); if (!it) { pbToast('Belum ada arsip untuk disimpan'); return; }
+        try { await (type === 'tg' ? tgExportExcelRec(it.rec, false) : umExportExcelRec(it.rec, false)); } catch (e) { console.error(e); alert('Gagal membuat file Excel: ' + e.message); }
+      };
       document.getElementById('arPrint').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) return;
         try { await (type === 'tg' ? tgExportExcelRec(it.rec, true) : umExportExcelRec(it.rec, true)); } catch (e) { console.error(e); }
@@ -4766,6 +4772,10 @@
       document.getElementById('tgpInfo').textContent = it.rec.items.length + ' faktur';
     }
     document.getElementById('tgpSel').addEventListener('change', tgpShow);
+    document.getElementById('tgpExcel').addEventListener('click', async () => {
+      const it = tgpList.find(x => x.key === document.getElementById('tgpSel').value); if (!it) { pbToast('Belum ada data cetak untuk disimpan'); return; }
+      try { await tgExportExcelRec(it.rec, false); } catch (e) { console.error(e); alert('Gagal membuat file Excel: ' + e.message); }
+    });
     document.getElementById('tgpPrint').addEventListener('click', async () => {
       const it = tgpList.find(x => x.key === document.getElementById('tgpSel').value); if (!it) return;
       try { await tgExportExcelRec(it.rec, true); } catch (e) { console.error(e); }
