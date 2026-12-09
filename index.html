@@ -5779,6 +5779,17 @@
         awal = umNum(te.tagihan) || total; paid = ttPaid(te);
         sisa = te.status === 'L' ? 0 : Math.max(0, awal - paid);
         pays = ttPays(te).filter(function (q) { return q.bayar > 0; });
+        /* Cek Titip disalin dari Uang Masuk: pembayaran yang sama (tgl + nominal) dengan baris Uang Masuk milik toko lain ikut dibuang */
+        var fr0 = uAll ? uAll.rows.filter(function (q) { return q.foreign; }) : [];
+        if (fr0.length) {
+          var usedF = {};
+          pays = pays.filter(function (q) {
+            for (var k = 0; k < fr0.length; k++)
+              if (!usedF[k] && fr0[k].bayar === q.bayar && String(fr0[k].tgl).slice(0, 10) === String(q.tgl).slice(0, 10)) { usedF[k] = 1; paid -= q.bayar; return false; }
+            return true;
+          });
+          sisa = te.status === 'L' ? 0 : Math.max(0, awal - paid);
+        }
         ket = te.catatan || '';
       } else {
         awal = (u && u.tag) || (g && (umNum(g.asal) || umNum(g.tagihan))) || total;
@@ -5925,7 +5936,7 @@
     if (mundur.length) a.push({ k: 'TGLMUNDUR', d: mundur.join(', ') + ' lebih awal dari tgl faktur ' + r.tgl });
     if (!fkIso || !r.tempo) a.push({ k: 'TGLFK', d: !fkIso ? 'Tanggal faktur "' + (r.tgl || '') + '" tidak terbaca' : 'Tgl Jatuh Tempo kosong' });
     if (r.fr && r.fr.length)
-      a.push({ k: 'SALAHFK', d: r.fr.length + ' baris Uang Masuk memakai no faktur ini tetapi atas nama lain: ' + r.fr.map(function (q) { return '"' + q.toko + '"' + (q.alamat ? ' (' + q.alamat + ')' : '') + ' Rp ' + rp(q.bayar); }).join('; ') + '. Kemungkinan salah ketik no faktur — tidak dihitung sebagai pembayaran faktur ini.' });
+      a.push({ k: 'SALAHFK', d: r.fr.length + ' baris Uang Masuk memakai no faktur ini tetapi atas nama lain: ' + r.fr.map(function (q) { var sg = sugFk(r, q); return '"' + q.toko + '"' + (q.alamat ? ' (' + q.alamat + ')' : '') + ' Rp ' + rp(q.bayar) + (sg ? ' → mungkin maksudnya faktur ' + sg.no + ' (' + sg.cust + ', Rp ' + rp(sg.tot) + ')' : ''); }).join('; ') + '. Kemungkinan salah ketik no faktur — tidak dihitung sebagai pembayaran faktur ini.' });
     var kos = []; if (!r.sales) kos.push('Sales'); if (!r.cust) kos.push('Customer'); if (!r.kd) kos.push('Kd Customer'); if (!String(r.alamat || '').trim()) kos.push('Alamat');
     if (kos.length) a.push({ k: 'MASTER', d: 'Kosong: ' + kos.join(', ') });
     return a;
@@ -5976,7 +5987,7 @@
     SALAHFK: 'Buka tab Uang Masuk, cari baris atas nama toko lain tersebut, lalu betulkan no fakturnya ke faktur toko yang benar.',
     MASTER: 'Lengkapi data Sales / Customer / Kode / Alamat di Data Penjualan.'
   };
-  var STOPW = {}; ['TOKO','TK','UD','CV','PT','WARUNG','WARUNGAN','KIOS','BU','PAK','IBU','BAPAK','HJ','MAS','MBAK','DEPOT','MINI','MARKET','SWALAYAN','AGEN','KEDAI','DAN','CAB','CABANG','TANTE','OM'].forEach(function (w) { STOPW[w] = 1; });
+  var STOPW = {}; ['TOKO','TK','UD','CV','PT','WARUNG','WARUNGAN','KIOS','BU','PAK','IBU','BAPAK','HJ','MAS','MBAK','DEPOT','MINI','MARKET','SWALAYAN','AGEN','KEDAI','DAN','CAB','CABANG','TANTE','OM','PASAR','PSR','PS','JALAN','JL','RAYA','DESA','DS','DSN','DUSUN','KEC','KEL','KAB','KOTA','GANG','GG','BLOK','NOMOR','SIMPANG','TERMINAL','RUKO','RSUD','PERUM','PERUMAHAN','TIMUR','BARAT','UTARA','SELATAN','TENGAH','PUSAT','BARU','LAMA'].forEach(function (w) { STOPW[w] = 1; });
   function toks(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function (t) { return t.length >= 3 && !STOPW[t]; }); }
   function lev(a, b) {
     a = String(a); b = String(b); if (a === b) return 0; if (Math.abs(a.length - b.length) > 3) return 9;
@@ -5993,6 +6004,17 @@
     var aa = toks(r.alamat), ab = toks(it.alamat);
     if (aa.length && ab.length && tokHit(aa, ab)) return 1;
     return 0;
+  }
+  /* tebak faktur yang benar untuk baris Uang Masuk salah faktur: customer sama dengan nama toko di baris itu + no faktur mirip */
+  function sugFk(r, q) {
+    var best = null, bs = 0;
+    for (var i = 0; i < recs.length; i++) {
+      var c = recs[i]; if (c.fk === r.fk || custScore(c, { toko: q.toko, alamat: q.alamat }) < 2) continue;
+      var d = lev(c.fk, r.fk); if (d > 2) continue;
+      var sc = (3 - d) + (Math.abs(c.tot - q.bayar) <= 1 || Math.abs(c.awal - q.bayar) <= 1 ? 2 : 0);
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best;
   }
   function umCandidates(r) {
     var out = [];
