@@ -1002,7 +1002,23 @@
     }
       /* ===== TAB PIUTANG (AR) ===== */
     body.pt-on #monthFilter, body.pt-on #dateRng { display: none !important; }
-    #tab-piutang .cr-scroll { height: calc(100vh - 275px); }
+    #tab-piutang .cr-scroll { height: calc(100vh - 330px); min-height: 240px; }
+    #tab-piutang .pt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 10px 16px; border-top: 2px solid var(--cr-line); background: var(--cr-head); font-size: .82rem; font-weight: 700; color: var(--cr-text); }
+    #tab-piutang .pt-foot:empty { display: none; }
+    #tab-piutang .pt-foot b { font-variant-numeric: tabular-nums; }
+    #tab-piutang .pt-foot .pt-fs { margin-left: auto; color: #b91c1c; }
+    :root[data-theme="dark"] #tab-piutang .pt-foot .pt-fs { color: #f87171; }
+    /* Warna umur: Tgl JT samar-samar, kolom OD lebih tegas */
+    #tab-piutang .pt-tbl td.pt-jt-y { background: #fffef5; }
+    #tab-piutang .pt-tbl td.pt-jt-r { background: #fff6f6; }
+    #tab-piutang .pt-tbl td.pt-od-y { background: #fff0a8; color: #854d0e; font-weight: 700; }
+    #tab-piutang .pt-tbl td.pt-od-r { background: #fca5a5; color: #7f1d1d; font-weight: 800; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-jt-y { background: #1d1b10; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-jt-r { background: #241616; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-od-y { background: #4d3f0a; color: #fde68a; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-od-r { background: #7f1d1d; color: #fecaca; }
+    #tab-piutang .pt-tbl td.pt-kp { padding: 7px 4px; width: 1%; }
+    #tab-piutang .pt-tbl .cr-kat { padding: 2px 6px; font-size: .66rem; letter-spacing: 0; }
     #tab-piutang .cr-grow { flex: 1 1 260px; }
     #tab-piutang tr.pt-g { cursor: pointer; }
     #tab-piutang tr.pt-g td { background: var(--cr-card); }
@@ -1235,7 +1251,7 @@
               <select id="ptSales"><option value="">Semua Sales</option></select>
             </label>
             <label class="cr-f">K PRODUK
-              <select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA-RUPA">Rupa-Rupa</option><option value="CAMPUR">Campur</option></select>
+              <select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select>
             </label>
             <label class="cr-f">STATUS
               <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option></select>
@@ -1251,8 +1267,9 @@
           </div>
           <div class="cr-info" id="ptSum"></div>
           <section class="cr-card">
-            <div class="cr-hd"><h3><i class="g"></i>PIUTANG TEMPO PER FAKTUR (BELUM LUNAS)</h3><span class="cr-cnt" id="ptCnt"></span></div>
+            <div class="cr-hd"><h3><i class="g"></i><span id="ptTitle">PIUTANG TEMPO PER FAKTUR</span></h3><span class="cr-cnt" id="ptCnt"></span></div>
             <div class="cr-scroll" id="ptBody"></div>
+            <div class="pt-foot" id="ptFoot"></div>
           </section>
         </div>
       </div>
@@ -5471,7 +5488,7 @@
       var lunas = !(sisa > 0);
       var hasM = false, hasR = false;
       lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
-      var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA-RUPA');
+      var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
       var l = lunas ? null : tjLewat(f);
       var p1 = pays[0] || null, p2 = null, s1 = '', s2 = '';
       if (p1) {
@@ -5518,7 +5535,7 @@
   }
 
   function stTxt(r) { return r.lunas ? 'LUNAS' : (r.bb ? 'BELUM BAYAR' : r.st); }
-  function jtCls(r) { var k = (window.tjKelas && !r.lunas) ? window.tjKelas(r.tempo) : { cls: '', tip: '' }; return { c: k.cls ? ' ' + k.cls : '', t: k.tip ? ' title="' + k.tip + '"' : '' }; }
+  function jtCls(r) { var k = (window.tjKelas && !r.lunas) ? window.tjKelas(r.tempo) : { cls: '', tip: '' }; var m = k.cls === 'tj-merah' ? 'r' : (k.cls ? 'y' : ''); return { jt: m ? ' pt-jt-' + m : '', od: m ? ' pt-od-' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' }; }
 
   function render() {
     var rows = view = filtered();
@@ -5529,18 +5546,20 @@
     $('ptSum').innerHTML = '<span><i class="cr-dot"></i>Total piutang: <b>Rp ' + rp(tot) + '</b> · ' + rows.length + ' faktur' + (rows.some(function (r) { return r.lunas; }) ? ' (termasuk yang lunas)' : '') + '</span>' +
       BK.map(function (n, i) { return '<span><i class="pt-dot" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') +
       '<span class="cr-leg">per ' + ds + '</span>';
+    var stv = $('ptSt').value;
+    $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
     $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
     $('ptCnt').textContent = rows.length + ' faktur' + (rows.some(function (r) { return r.lunas; }) ? ' (termasuk lunas)' : '');
-    if (!rows.length) { bar.innerHTML = '<div class="cr-empty">Tidak ada piutang Tempo yang cocok.</div>'; return; }
+    if (!rows.length) { bar.innerHTML = '<div class="cr-empty">' + (stv === 'LUNAS' ? 'Belum ada faktur Tempo berstatus Lunas yang cocok.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
     var h = '<table class="pt-tbl"><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari lewat jatuh tempo">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
       '<th colspan="6">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
       '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
     rows.slice(0, lim).forEach(function (r) {
       var j = jtCls(r), od = (r.lewat != null && r.lewat > 0) ? r.lewat : (r.lewat === 0 ? 0 : '');
       var t2tip = r.np > 2 ? ' title="' + r.np + ' kali bayar; bayar ke-2 dan seterusnya dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
-      h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.c + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.c + '"' + j.t + '>' + od + '</td>' +
+      h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
         '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
-        '<td class="c"><span class="cr-kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
+        '<td class="c pt-kp"><span class="cr-kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
         '<td class="r">' + rp(r.awal) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
         '<td class="c">' + (r.p1 ? pe(dmy(r.p1.tgl)) : '') + '</td><td class="r">' + (r.p1 ? rp(r.p1.bayar) : '') + '</td><td class="r">' + (r.p1 ? rp(r.s1) : '') + '</td>' +
         '<td class="c"' + t2tip + '>' + (r.p2 ? pe(dmy(r.p2.tgl)) : '') + '</td><td class="r"' + t2tip + '>' + (r.p2 ? rp(r.p2.bayar) : '') + '</td><td class="r"' + t2tip + '>' + (r.p2 ? rp(r.s2) : '') + '</td>' +
@@ -5548,7 +5567,8 @@
         '<td class="pt-kt" title="' + pe(r.ket) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
     });
     if (rows.length > lim) h += '<tr><td colspan="18" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
-    h += '</tbody><tfoot><tr><td colspan="6">TOTAL ' + rows.length + ' FAKTUR</td><td>' + rp(totF) + '</td><td colspan="2"></td><td colspan="6" title="Jumlah sisa piutang semua faktur yang tampil">SISA PIUTANG: ' + rp(tot) + '</td><td colspan="3"></td></tr></tfoot></table>';
+    h += '</tbody></table>';
+    $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span class="pt-fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
     bar.innerHTML = h; bar.scrollTop = keep;
   }
 
