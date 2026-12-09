@@ -1044,6 +1044,11 @@
     #tab-piutang .pt-tbl td.pt-al { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
     #tab-piutang .pt-tbl td.pt-cu { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
     #tab-piutang .pt-tbl td.pt-kt { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+    #tab-piutang .pt-tbl td.pt-ok { color: #15803d; font-weight: 600; }
+    #tab-piutang .pt-tbl td.pt-df { color: #b91c1c; font-weight: 800; background: #fff1f1; }
+    #tab-piutang .pt-tbl td.pt-na { color: var(--cr-mute); font-style: italic; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-ok { color: #4ade80; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-df { color: #fca5a5; background: #2a1414; }
     #tab-piutang .pt-tbl tfoot td { text-align: right; }
 </style>
 </head>
@@ -5682,6 +5687,16 @@
     umAll = out;
   }
 
+  /* Cek silang Data Penjualan (total faktur) vs Uang Masuk (arsip + aktif) -> 'Data Cocok' / 'Ada Perbedaan' */
+  function cekData(total, u, lunas) {
+    var tol = 1, pr = [];
+    if (!u) return lunas ? { t: 'Ada Perbedaan', d: 'Status LUNAS, tetapi faktur ini tidak ditemukan di Uang Masuk' } : { t: 'Belum ada di Uang Masuk', d: '' };
+    if (u.tag > total + tol) pr.push('Tagihan di Uang Masuk Rp ' + rp(u.tag) + ' lebih besar dari total faktur Penjualan Rp ' + rp(total));
+    if (lunas && Math.abs(u.paid - total) > tol) pr.push('Status LUNAS, tetapi total bayar di Uang Masuk Rp ' + rp(u.paid) + ' berbeda dari total faktur Penjualan Rp ' + rp(total) + ' (selisih Rp ' + rp(Math.abs(total - u.paid)) + ')');
+    else if (!lunas && u.paid > total + tol) pr.push('Bayar di Uang Masuk Rp ' + rp(u.paid) + ' melebihi total faktur Penjualan Rp ' + rp(total));
+    return pr.length ? { t: 'Ada Perbedaan', d: pr.join('; ') } : { t: 'Data Cocok', d: '' };
+  }
+
   function compute() {
     build();
     var um = new Map();
@@ -5721,6 +5736,7 @@
       }
       if (!ket && bb) ket = bb.catatan || '';
       var lunas = !(sisa > 0);
+      var ck = cekData(total, u, lunas);
       var hasM = false, hasR = false;
       lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
       var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
@@ -5741,7 +5757,7 @@
         cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
         lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket,
         mk: monthKey(f.Tanggal) || '', bb: typeof bbSet !== 'undefined' && bbSet.has(fk),
-        st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
+        st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR'), cek: ck.t, cekD: ck.d });
     });
     recs = out;
   }
@@ -5792,7 +5808,7 @@
     $('ptCnt').textContent = rows.length + ' faktur' + (rows.some(function (r) { return r.lunas; }) ? ' (termasuk lunas)' : '');
     if (!rows.length) { bar.innerHTML = '<div class="cr-empty">' + (stv === 'LUNAS' ? 'Belum ada faktur Tempo berstatus Lunas yang cocok.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
     var h = '<table class="pt-tbl"><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari lewat jatuh tempo">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
-      '<th colspan="9">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
+      '<th rowspan="2">Status</th><th colspan="9">Pembayaran</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
       '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
     rows.slice(0, lim).forEach(function (r) {
       var j = jtCls(r), od = (r.lewat != null && r.lewat > 0) ? r.lewat : (r.lewat === 0 ? 0 : '');
@@ -5801,11 +5817,11 @@
         '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
         '<td class="c pt-kp"><span class="cr-kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
         '<td class="r">' + rp(r.awal) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
+        '<td class="c"><span class="cr-ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + stTxt(r) + '</span></td>' +
         '<td class="c">' + (r.p1 ? pe(dmy(r.p1.tgl)) : '') + '</td><td class="r">' + (r.p1 ? rp(r.p1.bayar) : '') + '</td><td class="r">' + (r.p1 ? rp(r.s1) : '') + '</td>' +
         '<td class="c"' + '' + '>' + (r.p2 ? pe(dmy(r.p2.tgl)) : '') + '</td><td class="r"' + '' + '>' + (r.p2 ? rp(r.p2.bayar) : '') + '</td><td class="r"' + '' + '>' + (r.p2 ? rp(r.s2) : '') + '</td>' +
         '<td class="c"' + t3tip + '>' + (r.p3 ? pe(dmy(r.p3.tgl)) : '') + '</td><td class="r"' + t3tip + '>' + (r.p3 ? rp(r.p3.bayar) : '') + '</td><td class="r"' + t3tip + '>' + (r.p3 ? rp(r.s3) : '') + '</td>' +
-        '<td class="c"><span class="cr-ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + stTxt(r) + '</span></td>' +
-        '<td class="pt-kt" title="' + pe(r.ket) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
+        '<td class="pt-kt ' + (r.cek === 'Data Cocok' ? 'pt-ok' : r.cek === 'Ada Perbedaan' ? 'pt-df' : 'pt-na') + '" title="' + pe((r.cekD ? r.cekD + '. ' : '') + (r.ket ? 'Catatan Uang Masuk/Titip: ' + r.ket : '')) + '">' + pe(r.cek) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
     });
     if (rows.length > lim) h += '<tr><td colspan="21" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
@@ -5817,16 +5833,16 @@
     if (!view) return;
     try { await window.libsReady; } catch (e) {}
     if (!window.XLSX) { pbToast('Library Excel belum termuat — cek koneksi lalu coba lagi'); return; }
-    var A = [['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', '', '', '', 'Status', 'Ket', 'Kd Customer'],
-             ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', 'Tgl Bayar 3', 'Nominal', 'Sisa', '', '', '']];
+    var A = [['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Status', 'Pembayaran', '', '', '', '', '', '', '', '', 'Ket', 'Kd Customer', 'Detail Ket / Catatan'],
+             ['', '', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', 'Tgl Bayar 3', 'Nominal', 'Sisa', '', '', '']];
     view.forEach(function (r) {
-      A.push([r.tgl, r.tempo, r.lewat != null && r.lewat >= 0 ? r.lewat : '', r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
-        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '', r.p3 ? dmy(r.p3.tgl) : '', r.p3 ? r.p3.bayar : '', r.p3 ? r.s3 : '', stTxt(r), r.ket, r.kd]);
+      A.push([r.tgl, r.tempo, r.lewat != null && r.lewat >= 0 ? r.lewat : '', r.sales, r.no, r.kat, r.awal, r.cust, r.alamat, stTxt(r),
+        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '', r.p3 ? dmy(r.p3.tgl) : '', r.p3 ? r.p3.bayar : '', r.p3 ? r.s3 : '', r.cek, r.kd, ((r.cekD || '') + (r.ket ? (r.cekD ? ' | ' : '') + 'Catatan: ' + r.ket : ''))]);
     });
-    var ws = XLSX.utils.aoa_to_sheet(A), mg = [{ s: { r: 0, c: 9 }, e: { r: 0, c: 17 } }];
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 19, 20].forEach(function (c) { mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }); });
+    var ws = XLSX.utils.aoa_to_sheet(A), mg = [{ s: { r: 0, c: 10 }, e: { r: 0, c: 18 } }];
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21].forEach(function (c) { mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }); });
     ws['!merges'] = mg;
-    ws['!cols'] = [11, 11, 6, 14, 18, 12, 14, 30, 30, 12, 13, 13, 12, 13, 13, 12, 13, 13, 14, 24, 14].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [11, 11, 6, 14, 18, 12, 14, 30, 30, 14, 12, 13, 13, 12, 13, 13, 12, 13, 13, 18, 14, 50].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Piutang per Faktur');
     var d = new Date();
