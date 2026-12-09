@@ -5420,7 +5420,7 @@
   var tabEl = $('tab-piutang'); if (!tabEl) return;
   var LIM = 300, lim = LIM;
   var umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = null;
-  var BK = ['Belum jatuh tempo', 'Jatuh tempo – 29 hari', 'Lewat ≥ 1 bulan'];
+  var BK = ['Belum jatuh tempo', 'Lewat JT 0–29 hari', 'Lewat ≥ 1 bulan'];
 
   function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
   function cell(n) { return n ? rp(n) : ''; }
