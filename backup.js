@@ -27,7 +27,9 @@
     { db: 'pjuangmasuk-v1' + SFX, st: 'pjuangmasuk-data' },
     { db: 'pjtagihan-v1' + SFX, st: 'pjtagihan-data' },
     { db: 'pjtitip-v1' + SFX, st: 'pjtitip-data' },
-    { db: 'pjitembatal-v1' + SFX, st: 'pjitembatal-data' }];   // Batal item per faktur   // Cek Titip
+    { db: 'pjitembatal-v1' + SFX, st: 'pjitembatal-data' },   // Batal item per faktur   // Cek Titip
+    { db: 'pjbelumbayar-v1' + SFX, st: 'pjbelumbayar-data' },   // Belum Bayar
+    { db: 'pjcatatan-v1' + SFX, st: 'pjcatatan-data' }];   // Catatan per faktur
   var D_ARSIP = { db: 'pjarsip-v1' + SFX, st: 'arsip' };   // Arsip riwayat Tagihan & Uang Masuk (banyak kunci)
   var D_PARSE = { db: 'pj-parse-v1' + SFX, st: 'c' };
 
@@ -455,7 +457,7 @@
     ov.innerHTML =
       '<div style="width:100%;max-width:430px;max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--text,#222);border:1px solid var(--border,#ccc);border-radius:12px;padding:1rem 1.1rem;font-family:system-ui,sans-serif">' +
       '<h3 style="margin:0 0 .3rem;font-size:1.05rem">☁️ Backup / Sync Data' + (SFX ? ' — Tahun ' + YEAR : '') + '</h3>' +
-      '<p style="margin:0 0 .6rem;font-size:.8rem;opacity:.75">Sinkron otomatis aktif bila kode sync sudah diisi (sama di semua perangkat). Mencakup file Excel, pembatalan faktur, harga beli, uang masuk, dan tagihan.</p>' +
+      '<p style="margin:0 0 .6rem;font-size:.8rem;opacity:.75">Sinkron otomatis aktif bila kode sync sudah diisi (sama di semua perangkat). Mencakup file Excel, pembatalan faktur, harga beli, uang masuk, tagihan, cek titip, belum bayar, dan catatan faktur.</p>' +
       '<div id="lbStatus" style="font-size:.85rem;font-weight:600;padding:.45rem .6rem;border-radius:8px;background:rgba(128,128,128,.15);margin-bottom:.5rem"></div>' +
       '<button type="button" id="lbView" style="' + btn + '"></button>' +
       '<button type="button" id="lbCode" style="' + btn + '">🔑 Isi / Ubah Kode Sync</button>' +

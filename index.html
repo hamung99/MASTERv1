@@ -2036,7 +2036,7 @@
 
       const cache = await pcLoad();
       if (my !== _pjRun) return;
-      let cacheDirty = false;
+      let cacheDirty = false, needSave = false;
       const seenNames = new Set();
       for (const [name, buffer] of filesMap) {
         try {
@@ -2049,6 +2049,7 @@
           }
           const fileRows = [];
           const rows = readFirstSheetRows(buffer);   // bertahap + pangkas rentang sheet (cegah "Invalid array length")
+          if (rows.length && !rows.some(r => r['Tanggal'] || r['tanggal'])) throw new Error('kolom "Tanggal" tidak ditemukan (periksa nama header di baris pertama)');
 
           rows.forEach(r => {
             let prodName = String(r['Produk'] || '').trim();
@@ -2077,11 +2078,13 @@
           cacheDirty = true;
         } catch (err) {
           console.error('Error parsing', name, err);
-          alert('Gagal membaca file: ' + name + '\n' + err.message);
+          alert('Gagal membaca file: ' + name + '\n' + err.message + '\n\nFile ini dibuang dari daftar. Perbaiki lalu upload ulang.');
+          filesMap.delete(name); delete cache[name]; cacheDirty = true; needSave = true;
         }
       }
 
       for (const k of Object.keys(cache)) if (!seenNames.has(k)) { delete cache[k]; cacheDirty = true; }
+      if (needSave) savePJ();   /* file bermasalah sudah dibuang: simpan daftar file terbaru */
       if (cacheDirty) pcSave();
 
       // Hapus baris dobel akibat beberapa file Excel yang rentang tanggalnya saling tumpang tindih.
@@ -3030,6 +3033,7 @@
       });
     }
     function umTodayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+    let umLoadOk = false, tgLoadOk = false;   /* false = data awal belum/ gagal dimuat: penyimpanan diblokir supaya data lama tidak tertimpa */
     async function umLoad() {
       try {
         const db = await umOpen();
@@ -3039,11 +3043,13 @@
         });
         db.close();
         if (v) { umItems = Array.isArray(v.items) ? v.items : []; umMeta = v.meta || { date: '' }; }
-      } catch (e) { console.error('Gagal memuat Uang Masuk:', e); }
+        umLoadOk = true;
+      } catch (e) { console.error('Gagal memuat Uang Masuk:', e); pbSaveFail('Uang Masuk gagal dimuat — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
       umMeta.date = umTodayISO();   /* setiap aplikasi dibuka, Tanggal laporan = hari ini (bisa diganti manual selama sesi) */
       umAfterChange();
     }
     async function umSave() {
+      if (!umLoadOk) { console.warn('Uang Masuk: simpan dilewati karena data awal belum/gagal dimuat'); return; }
       try {
         const db = await umOpen();
         try {
@@ -3679,6 +3685,7 @@
     /* Mode Lihat Saja (diatur di Menu → Backup / Sync Data): ganti hari hanya mengubah tampilan, tidak menyimpan / mengirim data */
     function pjViewOnly() { try { return localStorage.getItem('lb_view') === '1'; } catch (e) { return false; } }
     function tgRollCheck() {
+      if (!tgLoadOk) return;   /* jangan mengganti tanggal / menyimpan sebelum data tersimpan selesai dimuat */
       if (tgRollDate()) { tgAfterChange(); if (!pjViewOnly()) tgSave(); tgRender(); }
     }
     setInterval(tgRollCheck, 60000);
@@ -3693,7 +3700,8 @@
         });
         db.close();
         if (v) { tgItems = Array.isArray(v.items) ? v.items : []; tgMeta = v.meta || { date: '' }; }
-      } catch (e) { console.error('Gagal memuat Data Tagihan:', e); }
+        tgLoadOk = true;
+      } catch (e) { console.error('Gagal memuat Data Tagihan:', e); pbSaveFail('Data Tagihan gagal dimuat — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
       tgRollDate();
       tgSnapBuild();
       tgAfterChange();
@@ -4230,6 +4238,7 @@
       tgSnapBuild();
     }
     async function tgSave() {
+      if (!tgLoadOk) { console.warn('Data Tagihan: simpan dilewati karena data awal belum/gagal dimuat'); return; }
       tgStamp();
       await tgPut();
     }
@@ -5187,6 +5196,11 @@
 
   async function loadUM() {
     var out = [], seen = new Set();
+    /* Item AKTIF diproses lebih dulu: koreksi di Uang Masuk menang atas salinan arsip tanggal yang sama */
+    try {
+      var d0 = umMeta.date || umTodayISO();
+      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
+    } catch (e) {}
     try {
       var list = await arList('um');
       list.forEach(function (x) {
@@ -5197,10 +5211,6 @@
         });
       });
     } catch (e) { console.warn('Cari: arsip Uang Masuk gagal dimuat', e); }
-    try {
-      var d0 = umMeta.date || umTodayISO();
-      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
-    } catch (e) {}
     umAll = out; umFkSet = new Set(out.map(function (x) { return x.it.fk; }));
   }
 
@@ -5430,6 +5440,11 @@
 
   async function loadUM() {
     var out = [], seen = new Set();
+    /* Item AKTIF diproses lebih dulu: koreksi di Uang Masuk menang atas salinan arsip tanggal yang sama */
+    try {
+      var d0 = umMeta.date || umTodayISO();
+      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
+    } catch (e) {}
     try {
       var list = await arList('um');
       list.forEach(function (x) {
@@ -5440,10 +5455,6 @@
         });
       });
     } catch (e) { console.warn('Piutang: arsip Uang Masuk gagal dimuat', e); }
-    try {
-      var d0 = umMeta.date || umTodayISO();
-      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
-    } catch (e) {}
     umAll = out;
   }
 
