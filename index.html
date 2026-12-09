@@ -4864,16 +4864,19 @@
         body.innerHTML = '<style>' + AR_CSS + '</style>' + (type === 'tg' ? arRenderTg(it.rec) : arRenderUm(it.rec));
         info.textContent = it.rec.items.length + ' faktur';
       };
-      if (!list.length) { sel.innerHTML = '<option>(kosong)</option>'; sel.disabled = true; }
-      else {
+      const fillDates = mon => {   /* mon = 'YYYY-MM' (filter bulan) atau '' (semua) */
+        const fl = mon ? list.filter(x => x.rec.date.slice(0, 7) === mon) : list;
+        if (!fl.length) { sel.innerHTML = '<option value="">(kosong)</option>'; sel.disabled = true; return; }
+        sel.disabled = false;
         let cur = '', h = '';
-        list.forEach(x => {
+        fl.forEach(x => {
           const d = new Date(x.rec.date + 'T00:00:00'), g = arMon[d.getMonth()] + ' ' + d.getFullYear();
           if (g !== cur) { if (cur) h += '</optgroup>'; h += '<optgroup label="' + g + '">'; cur = g; }
           h += '<option value="' + umEsc(x.key) + '">' + arDate(x.rec.date) + ' · ' + x.rec.items.length + ' faktur</option>';
         });
         sel.innerHTML = h + '</optgroup>';
-      }
+      };
+      fillDates('');
       sel.onchange = show; show();
       document.getElementById('arExcel').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) { pbToast('Belum ada arsip untuk disimpan'); return; }
@@ -4893,11 +4896,12 @@
         const ms = document.getElementById('arMonSel'), mm = new Map();
         list.forEach(x => { const k = x.rec.date.slice(0, 7); const o = mm.get(k) || { d: 0, f: 0 }; o.d++; o.f += x.rec.items.length; mm.set(k, o); });
         const ks = Array.from(mm.keys()).sort().reverse();
-        ms.innerHTML = ks.length ? ks.map(k => '<option value="' + k + '">' + umMonLbl(k) + ' · ' + mm.get(k).d + ' hari · ' + mm.get(k).f + ' faktur</option>').join('') : '<option value="">(belum ada bulan)</option>';
+        ms.innerHTML = '<option value="">Semua Bulan</option>' + ks.map(k => '<option value="' + k + '">' + umMonLbl(k) + ' · ' + mm.get(k).d + ' hari · ' + mm.get(k).f + ' faktur</option>').join('');
         ms.disabled = !ks.length;
+        ms.onchange = () => { fillDates(ms.value); show(); };   /* filter bulan: daftar tanggal & tabel ikut berubah */
         document.getElementById('arUpload').onclick = () => document.getElementById('umUpFile').click();
         document.getElementById('arRemoveMon').onclick = async () => {
-          const k = ms.value; if (!k) { pbToast('Belum ada arsip bulan untuk dihapus'); return; }
+          const k = ms.value; if (!k) { pbToast('Pilih dulu bulan yang mau dihapus (bukan "Semua Bulan")'); return; }
           const o = mm.get(k);
           if (!confirm('HAPUS SEMUA arsip Uang Masuk bulan ' + umMonLbl(k) + '?\n\n' + o.d + ' hari / ' + o.f + ' faktur akan dihapus permanen dan TIDAK bisa dikembalikan.\n\nLaporan yang sedang aktif & data penjualan tidak ikut terhapus.')) return;
           const n = await umDelMonth(k);
