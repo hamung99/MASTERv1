@@ -1272,7 +1272,7 @@
               <select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select>
             </label>
             <label class="cr-f">STATUS
-              <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option></select>
+              <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option><option value="ANOMALI">⚠ Anomali</option></select>
             </label>
             <label class="cr-f">UMUR
               <select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">Lewat ≥ 1 bulan</option></select>
@@ -5798,7 +5798,7 @@
       if (sl && r.sales.toUpperCase() !== sl) return false;
       if (mo && r.mk !== mo) return false;
       if (kt && r.kat !== kt) return false;
-      if (st && stTxt(r) !== st) return false;
+      if (st === 'ANOMALI') { if (!anomOf(r).length) return false; } else if (st && stTxt(r) !== st) return false;
       if (ag === '0' && r.b !== 0) return false;
       if (ag === '1' && r.b === 0) return false;
       if (ag === '2' && r.b !== 2) return false;
@@ -5822,11 +5822,11 @@
       BK.map(function (n, i) { return '<span><i class="pt-dot" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') +
       '<span class="cr-leg">per ' + ds + '</span>';
     var stv = $('ptSt').value;
-    $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
+    $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS', 'ANOMALI': ' — ANOMALI' }[stv] || '');
     $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
     $('ptCnt').textContent = rows.length + ' faktur' + (rows.some(function (r) { return r.lunas; }) ? ' (termasuk lunas)' : '');
     renderAnom(rows);
-    if (!rows.length) { bar.innerHTML = '<div class="cr-empty">' + (stv === 'LUNAS' ? 'Belum ada faktur Tempo berstatus Lunas yang cocok.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
+    if (!rows.length) { bar.innerHTML = '<div class="cr-empty">' + (stv === 'LUNAS' ? 'Belum ada faktur Tempo berstatus Lunas yang cocok.' : stv === 'ANOMALI' ? 'Tidak ada faktur anomali yang cocok.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
     var h = '<table class="pt-tbl"><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari lewat jatuh tempo">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
       '<th rowspan="2">Status</th><th colspan="9">Pembayaran</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
       '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
