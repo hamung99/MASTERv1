@@ -1391,7 +1391,7 @@
               <li>Centang faktur, lalu kirim ke Tagihan Tempo atau Tagihan Cash</li>
               <li>Cetak daftar tagihan untuk salesman</li>
               <li>Setelah salesman setor, isi pembayaran (Cash/Transfer)</li>
-              <li>Kirim ke Uang Masuk, lalu cetak laporan dan kirim ke COMPACT</li>
+              <li>Kirim ke Uang Masuk, lalu cetak laporan</li>
               <li>Pantau faktur TITIP di Cek Titip</li>
               <li>Backup data di akhir hari</li>
             </ol>
@@ -1484,7 +1484,6 @@
               <li>Klik <b>✔ Isi Otomatis</b> bila ada faktur yang pembayarannya masih kosong (diisi bayar penuh Cash dengan keterangan LUNAS).</li>
               <li>Periksa dan koreksi angka atau keterangan langsung di tabel. Tombol ⇄ memindahkan faktur antara Cash dan Tempo, tombol ✕ menghapusnya dari laporan.</li>
               <li>Klik <b>🖨 Cetak</b> untuk mencetak (Excel ikut terunduh), atau <b>📥 Simpan Excel</b> untuk menyimpan saja.</li>
-              <li>Klik <b>📤 Kirim ke COMPACT</b> agar data masuk ke tab UM-MASTER di aplikasi COMPACT. Pertama kali akan diminta <b>Kode Sinkron COMPACT</b> (samakan dengan kode di aplikasi COMPACT), cukup diisi sekali per perangkat. Butuh internet.</li>
               <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang. Pilih tanggalnya, lalu klik <b>📥 Simpan Excel</b> untuk mengunduh file Excel tanpa mencetak.</li>
               <li><b>📤 Upload Bulan Lalu</b> (di Uang Masuk / dalam Arsip) memasukkan file Excel Laporan Uang Masuk bulan-bulan sebelumnya (1 sheet = 1 hari) ke Arsip. Boleh pilih beberapa file sekaligus. Salah upload? Pilih bulannya di Arsip lalu klik <b>🗑 Hapus Bulan</b>.</li>
             </ol>
@@ -1511,7 +1510,7 @@
           <details class="pg-sec">
             <summary>10. Akhir hari</summary>
             <ol>
-              <li>Pastikan Tagihan sudah dicetak, Uang Masuk sudah dicetak dan terkirim ke COMPACT.</li>
+              <li>Pastikan Tagihan sudah dicetak dan Uang Masuk sudah dicetak.</li>
               <li>Buka <b>Menu → ☁️ Backup / Sync Data</b> dan lakukan backup.</li>
               <li>Tombol <b>Kosongkan</b> dan <b>Hapus</b> meminta konfirmasi dan <b>tidak bisa dibatalkan</b>. Pakai hanya bila yakin. Data penjualan tidak ikut terhapus saat Anda mengosongkan Tagihan atau Uang Masuk.</li>
             </ol>
@@ -1552,11 +1551,11 @@
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
           <button type="button" class="pb-btn" id="umFill" title="Isi otomatis pembayaran penuh (Cash) + keterangan LUNAS untuk faktur yang pembayarannya masih kosong">✔ Isi Otomatis</button>
           <div class="um-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
-            <button type="button" class="pb-btn um-send" id="umSendCompact" title="Kirim data Uang Masuk ke COMPACT (tab UM-MASTER), lewat cloud">📤 Kirim ke COMPACT</button>
             <button type="button" class="pb-btn" id="umExcel" title="Hanya menyimpan laporan ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="btn-cyber btn-print" id="umPrint" title="Cetak laporan dan otomatis mengunduh file Excel-nya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7" rx="1"></rect></svg><span>Cetak</span></button>
             <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
             <button type="button" class="pb-btn" id="umUpload" title="Upload file Excel Laporan Uang Masuk bulan-bulan lalu (1 sheet = 1 hari) ke Arsip">📤 Upload Bulan Lalu</button>
+            <button type="button" class="pb-btn danger" id="umDelMon" title="Hapus semua arsip Uang Masuk pada satu bulan (mis. salah upload)">🗑 Hapus Bulan</button>
             <input type="file" id="umUpFile" accept=".xlsx,.xls" multiple style="display:none">
             <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
           </div>
@@ -3589,65 +3588,6 @@
       return p;
     }
 
-    /* ===== Kirim Uang Masuk ke COMPACT lewat cloud (server Supabase milik COMPACT) =====
-       Data dienkripsi dengan Kode Sinkron COMPACT, disimpan di namespace sendiri (tidak mengganggu backup/sync COMPACT).
-       Kode diisi sekali saja di perangkat ini dan disimpan di localStorage (tidak ditulis di file ini). */
-    const CP_SB = 'https://jczaqftfhcsckrcesgst.supabase.co', CP_KEY = 'sb_publishable_xqRphhgaUo9qB9VBu5GMMw_WQdjHRUY';
-    const cpU8 = s => new TextEncoder().encode(s);
-    async function cpSb(path, opt) {
-      opt = opt || {};
-      const r = await fetch(CP_SB + '/rest/v1/' + path, { ...opt, headers: { apikey: CP_KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
-      if (!r.ok) { const t = await r.text(); throw new Error(/PGRST205|does not exist|42P01/.test(t) ? 'Tabel cloud COMPACT belum dibuat' : r.status + ' ' + t.slice(0, 120)); }
-      const t = await r.text(); return t ? JSON.parse(t) : null;
-    }
-    async function cpAesKey(c) {
-      const b = await crypto.subtle.importKey('raw', cpU8(c), 'PBKDF2', false, ['deriveKey']);
-      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: cpU8('laporan-sync-v1'), iterations: 120000, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    }
-    async function cpNs(c) {
-      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', cpU8('ummaster:' + c)));
-      return Array.from(h).slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-    function cpB64(u) { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
-    function cpGetCode() {
-      let c = '';
-      try { c = localStorage.getItem('cp_code') || ''; } catch (e) {}
-      if (!c) {
-        c = (prompt('Masukkan KODE SINKRON COMPACT (sama dengan kode di aplikasi COMPACT).\nDiisi sekali saja di perangkat ini:') || '').trim();
-        if (c) { try { localStorage.setItem('cp_code', c); } catch (e) {} }
-      }
-      return c;
-    }
-    let cpBusy = false;
-    async function cpSend() {
-      if (cpBusy) return;
-      if (!umItems.length) { pbToast('Belum ada data di Uang Masuk'); return; }
-      const code = cpGetCode(); if (!code) return;
-      const btn = document.getElementById('umSendCompact'), lbl = btn.textContent;
-      cpBusy = true; btn.disabled = true; btn.textContent = '⏳ Mengirim…';
-      try {
-        const ver = new Date().toISOString(), ns = await cpNs(code);
-        const plain = cpU8(JSON.stringify({ v: 1, from: 'MASTERv1', sentAt: ver, meta: umMeta, items: umItems }));
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cpAesKey(code), plain));
-        const all = new Uint8Array(12 + enc.length); all.set(iv); all.set(enc, 12);
-        const s = cpB64(all), CH = 600000, n = Math.ceil(s.length / CH);
-        for (let i = 0; i < n; i++) {
-          await cpSb('laporan_sync', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ ns, ver, part: i, data: s.slice(i * CH, (i + 1) * CH) }]) });
-        }
-        await cpSb('laporan_sync', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ ns, ver, part: -1, data: JSON.stringify({ n, at: ver, count: umItems.length }) }]) });
-        await cpSb('laporan_sync?ns=eq.' + ns + '&ver=lt.' + encodeURIComponent(ver), { method: 'DELETE' }).catch(() => {});
-        pbToast('✔ ' + umItems.length + ' faktur Uang Masuk terkirim ke COMPACT (tab UM-MASTER)');
-      } catch (e) {
-        console.error('Kirim ke COMPACT gagal:', e);
-        pbToast('⚠ Gagal kirim ke COMPACT: ' + (e.message || e));
-      } finally { cpBusy = false; btn.disabled = false; btn.textContent = lbl; }
-    }
-    document.getElementById('umSendCompact').addEventListener('click', cpSend);
-    document.getElementById('umSendCompact').addEventListener('contextmenu', e => {   /* klik kanan: ganti kode */
-      e.preventDefault(); try { localStorage.removeItem('cp_code'); } catch (x) {} pbToast('Kode COMPACT dihapus. Klik Kirim lagi untuk mengisi kode baru.');
-    });
-
     document.getElementById('umClear').addEventListener('click', async () => {
       if (!umItems.length) return;
       if (!confirm('Kosongkan seluruh laporan Uang Masuk (' + umItems.length + ' faktur)?\n\nData penjualan tidak ikut terhapus.')) return;
@@ -5097,6 +5037,31 @@
         document.body.appendChild(ov);
       });
     }
+    document.getElementById('umDelMon').addEventListener('click', async () => {
+      let list = []; try { list = await arList('um'); } catch (e) { console.error(e); }
+      const mm = new Map();
+      list.forEach(x => { const k = x.rec.date.slice(0, 7), o = mm.get(k) || { d: 0, f: 0 }; o.d++; o.f += x.rec.items.length; mm.set(k, o); });
+      const ks = Array.from(mm.keys()).sort().reverse();
+      if (!ks.length) { pbToast('Belum ada arsip bulan yang bisa dihapus'); return; }
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+      ov.innerHTML = '<div style="background:#fff;color:#111;border-radius:10px;width:min(460px,100%);padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.45)">' +
+        '<div style="font-weight:800;font-size:1.05rem;margin-bottom:8px">🗑 Hapus Arsip Uang Masuk per Bulan</div>' +
+        '<div style="color:#555;font-size:.85rem;margin-bottom:10px">Pilih bulan yang mau dihapus. Semua hari pada bulan itu terhapus permanen. Laporan aktif &amp; data penjualan tidak terpengaruh.</div>' +
+        '<select id="dmSel" style="width:100%;padding:7px;font-size:.9rem">' + ks.map(k => '<option value="' + k + '">' + umMonLbl(k) + ' · ' + mm.get(k).d + ' hari · ' + mm.get(k).f + ' faktur</option>').join('') + '</select>' +
+        '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" data-r="0" class="pb-btn">Batal</button><button type="button" data-r="1" class="pb-btn danger">🗑 Hapus Bulan Ini</button></div></div>';
+      ov.addEventListener('click', async e => {
+        const b = e.target.closest('button[data-r]'); if (!b) { if (e.target === ov) ov.remove(); return; }
+        if (b.dataset.r !== '1') { ov.remove(); return; }
+        const k = ov.querySelector('#dmSel').value, o = mm.get(k);
+        if (!confirm('HAPUS SEMUA arsip Uang Masuk bulan ' + umMonLbl(k) + '?\n\n' + o.d + ' hari / ' + o.f + ' faktur akan dihapus permanen dan TIDAK bisa dikembalikan.')) return;
+        ov.remove();
+        const n = await umDelMonth(k);
+        pbToast('🗑 Arsip ' + umMonLbl(k) + ' dihapus (' + n + ' hari)');
+        if (document.getElementById('arModal')) arsipOpen('um');
+      });
+      document.body.appendChild(ov);
+    });
     document.getElementById('umUpload').addEventListener('click', () => document.getElementById('umUpFile').click());
     document.getElementById('umUpFile').addEventListener('change', async e => {
       const files = Array.from(e.target.files || []); e.target.value = '';
