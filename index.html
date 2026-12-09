@@ -1087,6 +1087,9 @@
     #tab-piutang .pt-ai .sg { margin-top: 4px; color: var(--cr-mute); font-size: .76rem; }
     #tab-piutang .pt-ms .cr-scroll { height: auto; max-height: 260px; border: 1px solid var(--cr-line); border-radius: 8px; }
     #tab-piutang .pt-ms table.pt-tbl { width: 100%; }
+    #tab-piutang .pt-tbl tr.pt-fr td { background: #fff1f1 !important; }
+    :root[data-theme="dark"] #tab-piutang .pt-tbl tr.pt-fr td { background: #2a1414 !important; }
+    #tab-piutang .pt-mb { width: min(1100px, 100%); }
     #tab-piutang .pt-mf { padding: 8px 18px 16px; }
     #tab-piutang .pt-an-ok { padding: 22px 16px; text-align: center; color: #15803d; font-size: .86rem; font-weight: 600; }
 </style>
@@ -5747,8 +5750,13 @@
     build();
     var um = new Map();
     umAll.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
-      var it = x.it, o = um.get(it.fk); if (!o) { o = { paid: 0, tag: 0, lunas: false, pays: [], ket: '' }; um.set(it.fk, o); }
+      var it = x.it, o = um.get(it.fk); if (!o) { o = { paid: 0, tag: 0, lunas: false, pays: [], ket: '', rows: [], n: 0 }; um.set(it.fk, o); }
       var amt = (Number(it.mc) || 0) + (Number(it.mt) || 0) + (Number(it.rc) || 0) + (Number(it.rt) || 0);
+      /* Pencocokan tidak hanya no faktur: bila nama toko DAN alamat di Uang Masuk sama sekali beda dengan customer faktur -> dianggap salah ketik no faktur, tidak dihitung */
+      var l0 = byFk.get(it.fk), f0 = l0 && l0[0], bad = !!f0 && custScore({ cust: f0.Customer, alamat: f0.Alamat }, it) === 0;
+      o.rows.push({ tgl: x.date, bayar: amt, toko: it.toko || '', alamat: it.alamat || '', no: it.noFaktur || it.fk, tglFk: it.tgl || '', ket: it.ket || '', sales: it.sales || '', foreign: bad });
+      if (bad) return;
+      o.n++;
       o.paid += amt;
       if (amt > 0) o.pays.push({ tgl: x.date, bayar: amt });
       o.tag = Math.max(o.tag, Number(it.tagihan) || 0);
@@ -5766,7 +5774,7 @@
       var f = lines[0];
       if (!isTempo(f) || batalMap[fk]) return;
       var total = invTotals.get(fk) || 0; if (!(total > 0)) return;
-      var te = tt.get(fk), u = um.get(fk), g = tg.get(fk), bb = bbm.get(fk), awal, paid, sisa, pays = [], ket = '';
+      var te = tt.get(fk), uAll = um.get(fk), u = (uAll && uAll.n > 0) ? uAll : null, g = tg.get(fk), bb = bbm.get(fk), awal, paid, sisa, pays = [], ket = '';
       if (te) {
         awal = umNum(te.tagihan) || total; paid = ttPaid(te);
         sisa = te.status === 'L' ? 0 : Math.max(0, awal - paid);
@@ -5800,7 +5808,7 @@
         }
       }
       out.push({ fk: fk, tot: total,
-        pays: pays, src: { um: u ? { tag: u.tag, paid: u.paid, lunas: u.lunas, pays: u.pays.slice() } : null,
+        pays: pays, fr: uAll ? uAll.rows.filter(function (q) { return q.foreign; }) : [], src: { umRows: uAll ? uAll.rows : [], um: u ? { tag: u.tag, paid: u.paid, lunas: u.lunas, pays: u.pays.slice() } : null,
           te: te ? { tag: umNum(te.tagihan) || total, paid: ttPaid(te), st: te.status } : null, tg: !!g }, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
         cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
         lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket,
@@ -5882,7 +5890,7 @@
   var AN_JENIS = [
     ['DIFF', 'Beda dgn Uang Masuk'], ['OVER', 'Kelebihan bayar'], ['LUNASKRG', 'Lunas tapi bayar kurang'],
     ['TAGBEDA', 'Tagihan awal ≠ total faktur'], ['NODETAIL', 'Bayar tanpa rincian'], ['NOTGL', 'Tgl bayar kosong'],
-    ['TGLMUNDUR', 'Tgl bayar sebelum tgl faktur'], ['TGLFK', 'Tgl faktur / JT tidak valid'], ['MASTER', 'Data master kosong']
+    ['TGLMUNDUR', 'Tgl bayar sebelum tgl faktur'], ['TGLFK', 'Tgl faktur / JT tidak valid'], ['MASTER', 'Data master kosong'], ['SALAHFK', 'Uang Masuk salah no faktur']
   ];
   var AN_LBL = {}; AN_JENIS.forEach(function (j) { AN_LBL[j[0]] = j[1]; });
   var AN_WARN = { TAGBEDA: 1, NOTGL: 1, MASTER: 1, NODETAIL: 1 };
@@ -5916,6 +5924,8 @@
     if (noTgl) a.push({ k: 'NOTGL', d: noTgl + ' pembayaran ada nominal tetapi tanggal bayarnya kosong' });
     if (mundur.length) a.push({ k: 'TGLMUNDUR', d: mundur.join(', ') + ' lebih awal dari tgl faktur ' + r.tgl });
     if (!fkIso || !r.tempo) a.push({ k: 'TGLFK', d: !fkIso ? 'Tanggal faktur "' + (r.tgl || '') + '" tidak terbaca' : 'Tgl Jatuh Tempo kosong' });
+    if (r.fr && r.fr.length)
+      a.push({ k: 'SALAHFK', d: r.fr.length + ' baris Uang Masuk memakai no faktur ini tetapi atas nama lain: ' + r.fr.map(function (q) { return '"' + q.toko + '"' + (q.alamat ? ' (' + q.alamat + ')' : '') + ' Rp ' + rp(q.bayar); }).join('; ') + '. Kemungkinan salah ketik no faktur — tidak dihitung sebagai pembayaran faktur ini.' });
     var kos = []; if (!r.sales) kos.push('Sales'); if (!r.cust) kos.push('Customer'); if (!r.kd) kos.push('Kd Customer'); if (!String(r.alamat || '').trim()) kos.push('Alamat');
     if (kos.length) a.push({ k: 'MASTER', d: 'Kosong: ' + kos.join(', ') });
     return a;
@@ -5963,33 +5973,79 @@
     NOTGL: 'Lengkapi tanggal bayar yang kosong.',
     TGLMUNDUR: 'Tanggal bayar atau tanggal faktur kemungkinan salah input.',
     TGLFK: 'Perbaiki tanggal faktur di Data Penjualan.',
+    SALAHFK: 'Buka tab Uang Masuk, cari baris atas nama toko lain tersebut, lalu betulkan no fakturnya ke faktur toko yang benar.',
     MASTER: 'Lengkapi data Sales / Customer / Kode / Alamat di Data Penjualan.'
   };
+  var STOPW = {}; ['TOKO','TK','UD','CV','PT','WARUNG','WARUNGAN','KIOS','BU','PAK','IBU','BAPAK','HJ','MAS','MBAK','DEPOT','MINI','MARKET','SWALAYAN','AGEN','KEDAI','DAN','CAB','CABANG','TANTE','OM'].forEach(function (w) { STOPW[w] = 1; });
+  function toks(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function (t) { return t.length >= 3 && !STOPW[t]; }); }
+  function lev(a, b) {
+    a = String(a); b = String(b); if (a === b) return 0; if (Math.abs(a.length - b.length) > 3) return 9;
+    var p = [], c, i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { c = [i]; for (j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); p = c; }
+    return p[b.length];
+  }
+  function tokHit(A, B) { for (var i = 0; i < A.length; i++) for (var j = 0; j < B.length; j++) { var t = A[i], u = B[j]; if (t === u || (t.length >= 5 && u.length >= 5 && lev(t, u) <= 1)) return true; } return false; }
+  /* 2 = nama toko sama, 1 = hanya alamat sama, 0 = nama & alamat sama-sama beda, -1 = tidak bisa dinilai (data kosong) */
+  function custScore(r, it) {
+    var ta = toks(r.cust), tb = toks(it.toko);
+    if (!ta.length || !tb.length) return -1;
+    if (tokHit(ta, tb)) return 2;
+    var aa = toks(r.alamat), ab = toks(it.alamat);
+    if (aa.length && ab.length && tokHit(aa, ab)) return 1;
+    return 0;
+  }
+  function umCandidates(r) {
+    var out = [];
+    umAll.forEach(function (x) {
+      var it = x.it; if (!it || !it.fk || it.fk === r.fk) return;
+      var amt = (Number(it.mc) || 0) + (Number(it.mt) || 0) + (Number(it.rc) || 0) + (Number(it.rt) || 0);
+      if (!(amt > 0) || custScore(r, it) < 2) return;
+      var why = [], orphan = !byFk.has(it.fk), d = lev(it.fk, r.fk);
+      if (orphan) why.push('No faktur tidak ada di Data Penjualan');
+      if (d <= 2) why.push('No faktur mirip (beda ' + d + ' karakter)');
+      if (!why.length) return;
+      if (Math.abs(amt - r.awal) <= 1 || (r.sisa > 0 && Math.abs(amt - r.sisa) <= 1)) why.push('Nominal sama dengan tagihan / sisa');
+      out.push({ x: x, it: it, amt: amt, why: why, sc: (d <= 2 ? 2 : 0) + (orphan ? 1 : 0) + (why.length > 2 ? 1 : 0) });
+    });
+    out.sort(function (a, b) { return b.sc - a.sc; });
+    return out.slice(0, 8);
+  }
+
   function closeDetail() { $('ptMd').classList.remove('on'); }
   function openDetail(fk) {
     var r = null; for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) { r = recs[i]; break; }
     if (!r) return;
     var an = anomOf(r), sc = r.src || {}, kv = function (l, v) { return '<div><span>' + l + '</span><b>' + (v === '' || v == null ? '-' : pe(v)) + '</b></div>'; };
     var h = '<div class="pt-mh"><h3>Faktur ' + pe(r.no) + ' — ' + pe(r.cust) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
-    h += '<div class="pt-ms"><h4>DATA FAKTUR</h4><div class="pt-kv">' +
+    h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN)</h4><div class="pt-kv">' +
       kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
-      kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Kd Customer', r.kd) + kv('Alamat', r.alamat) + kv('Ket', r.ket) + '</div></div>';
+      kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Ket', r.ket) + '</div></div>';
     h += '<div class="pt-ms"><h4>ANGKA</h4><div class="pt-am"><div><span>Total Faktur (Penjualan)</span><b>' + rp(r.tot) + '</b></div><div><span>Tagihan Awal</span><b>' + rp(r.awal) + '</b></div>' +
-      '<div><span>Total Bayar</span><b>' + rp(r.paid) + '</b></div><div class="rd"><span>Sisa Piutang</span><b>' + rp(r.sisa) + '</b></div></div></div>';
+      '<div><span>Total Bayar (dihitung)</span><b>' + rp(r.paid) + '</b></div><div class="rd"><span>Sisa Piutang</span><b>' + rp(r.sisa) + '</b></div></div></div>';
     h += '<div class="pt-ms"><h4>ANOMALI (' + an.length + ')</h4>' + (an.length ? an.map(function (q) {
       return '<div class="pt-ai' + (AN_WARN[q.k] ? ' w' : '') + '"><span class="pt-an-b' + (AN_WARN[q.k] ? ' w' : '') + '">' + pe(AN_LBL[q.k]) + '</span> ' + pe(q.d) +
         '<div class="sg">➜ ' + pe(AN_SARAN[q.k] || '') + '</div></div>';
     }).join('') : '<div class="pt-an-ok">✓ Tidak ada anomali pada faktur ini.</div>') + '</div>';
-    /* rincian pembayaran per sumber */
+    /* semua baris Uang Masuk yang memakai no faktur ini, lengkap dengan nama toko -> kelihatan mana yang salah ketik */
+    var ur = (sc.umRows || []).slice().sort(function (a, b) { return String(a.tgl).localeCompare(String(b.tgl)); });
+    h += '<div class="pt-ms"><h4>DATA UANG MASUK DENGAN NO FAKTUR INI (' + ur.length + ')</h4>' + (ur.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Nominal</th><th>Pencocokan</th></tr></thead><tbody>' +
+      ur.map(function (q) {
+        return '<tr' + (q.foreign ? ' class="pt-fr"' : '') + '><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + pe(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + rp(q.bayar) + '</td>' +
+          '<td class="c">' + (q.foreign ? '<b style="color:#b91c1c">✗ Toko beda — diabaikan</b>' : '<span style="color:#15803d">✓ Cocok</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div><div style="font-size:.72rem;color:var(--cr-mute);margin-top:6px">Baris dianggap salah faktur bila nama toko DAN alamat di Uang Masuk sama sekali berbeda dari customer faktur. Baris seperti ini tidak dihitung sebagai pembayaran faktur ini.</div>'
+      : '<div class="cr-empty" style="padding:14px">Tidak ada baris Uang Masuk dengan no faktur ini.</div>') + '</div>';
+    /* kandidat: Uang Masuk atas nama customer yang sama tetapi no fakturnya lain / tidak ada di penjualan */
+    var cd = umCandidates(r);
+    if (cd.length) h += '<div class="pt-ms"><h4>KEMUNGKINAN PEMBAYARAN FAKTUR INI YANG SALAH KETIK NO FAKTUR (' + cd.length + ')</h4><div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>No. Faktur (diketik)</th><th>Nama Toko</th><th>Alamat</th><th>Nominal</th><th>Alasan</th></tr></thead><tbody>' +
+      cd.map(function (q) { return '<tr><td class="c">' + pe(dmy(q.x.date)) + '</td><td class="c">' + pe(q.it.noFaktur || q.it.fk) + '</td><td>' + pe(q.it.toko) + '</td><td>' + pe(q.it.alamat) + '</td><td class="r">' + rp(q.amt) + '</td><td style="white-space:normal;min-width:240px">' + pe(q.why.join(' · ')) + '</td></tr>'; }).join('') +
+      '</tbody></table></div></div>';
     var rows = [], lab = sc.te ? 'Cek Titip' : (sc.um ? 'Uang Masuk' : 'Data Tagihan'), run = r.awal;
-    (r.pays || []).forEach(function (q) { run = Math.max(0, run - q.bayar); rows.push([lab + ' (dipakai)', q.tgl, q.bayar, run]); });
-    if (sc.te && sc.um) sc.um.pays.forEach(function (q) { rows.push(['Uang Masuk', q.tgl, q.bayar, '']); });
-    h += '<div class="pt-ms"><h4>RINCIAN PEMBAYARAN</h4>' + (rows.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Sumber</th><th>Tgl Bayar</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>' +
-      rows.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="c">' + (q[1] ? pe(dmy(q[1])) : '<i style="color:#b91c1c">kosong</i>') + '</td><td class="r">' + rp(q[2]) + '</td><td class="r">' + (q[3] === '' ? '' : rp(q[3])) + '</td></tr>'; }).join('') +
+    (r.pays || []).forEach(function (q) { run = Math.max(0, run - q.bayar); rows.push([lab, q.tgl, q.bayar, run]); });
+    h += '<div class="pt-ms"><h4>PEMBAYARAN YANG DIHITUNG</h4>' + (rows.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Sumber</th><th>Tgl Bayar</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>' +
+      rows.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="c">' + (q[1] ? pe(dmy(q[1])) : '<i style="color:#b91c1c">kosong</i>') + '</td><td class="r">' + rp(q[2]) + '</td><td class="r">' + rp(q[3]) + '</td></tr>'; }).join('') +
       '</tbody></table></div>' : '<div class="cr-empty" style="padding:14px">Belum ada pembayaran tercatat.</div>') + '</div>';
-    /* perbandingan antar sumber data */
     var cmp = [['Data Penjualan', rp(r.tot), '-', 'Total faktur']];
-    cmp.push(['Uang Masuk', sc.um ? rp(sc.um.tag) : '-', sc.um ? rp(sc.um.paid) : '-', sc.um ? (sc.um.lunas ? 'Ket: LUNAS' : 'Belum ditandai lunas') : 'Tidak ditemukan']);
+    cmp.push(['Uang Masuk (yang cocok)', sc.um ? rp(sc.um.tag) : '-', sc.um ? rp(sc.um.paid) : '-', sc.um ? (sc.um.lunas ? 'Ket: LUNAS' : 'Belum ditandai lunas') : (r.fr && r.fr.length ? 'Hanya ada baris toko lain' : 'Tidak ditemukan')]);
     cmp.push(['Cek Titip', sc.te ? rp(sc.te.tag) : '-', sc.te ? rp(sc.te.paid) : '-', sc.te ? (sc.te.st === 'L' ? 'Status: Lunas' : 'Status: belum lunas') : 'Tidak ditemukan']);
     cmp.push(['Dipakai di tabel Piutang', rp(r.awal), rp(r.paid), 'Sisa ' + rp(r.sisa) + ' · ' + r.st]);
     h += '<div class="pt-ms pt-mf"><h4>PERBANDINGAN SUMBER DATA</h4><div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Sumber</th><th>Tagihan</th><th>Total Bayar</th><th>Keterangan</th></tr></thead><tbody>' +
