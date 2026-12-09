@@ -920,6 +920,90 @@
     #tgPaper .tg-drop::placeholder { color:#9e9e9e; font-weight:400; text-transform:none; }
     @media print { #tgPaper .tg-drop::placeholder { color:transparent; } #tgPaper .tg-drop:focus { background:transparent; } }
   </style>
+  <style>
+    /* ===== TAB CARI ===== */
+    #tab-cari { background: transparent; border: 0; overflow: visible;
+      --cr-bg:#eef2f7; --cr-card:#fff; --cr-line:#d9e0ea; --cr-text:#1f2937; --cr-mute:#6b7280;
+      --cr-head:#e3e9f1; --cr-blue:#dbe7ff; --cr-blue-h:#cddefc; --cr-hover:#f3f7fd; --cr-pri:#2563eb; --cr-in:#fff; }
+    :root[data-theme="dark"] #tab-cari { --cr-bg:#0d1117; --cr-card:#161b22; --cr-line:#30363d; --cr-text:#e6edf3; --cr-mute:#8b949e;
+      --cr-head:#21262d; --cr-blue:#1b3a5e; --cr-blue-h:#224a78; --cr-hover:#1c2330; --cr-pri:#2f6feb; --cr-in:#0d1117; }
+    body.cr-on #monthFilter, body.cr-on #dateRng { display: none !important; }
+    #tab-cari .cr-wrap { background: var(--cr-bg); color: var(--cr-text); padding: 10px 12px 12px; border-radius: 8px; }
+    #tab-cari .cr-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+    #tab-cari .cr-f { display: flex; flex-direction: column; gap: 3px; font-size: .66rem; color: var(--cr-mute); letter-spacing: .03em; }
+    #tab-cari .cr-grow { flex: 1 1 320px; min-width: 200px; }
+    #tab-cari .cr-inwrap { position: relative; display: block; }
+    #tab-cari .cr-f { min-width: 0; }
+    #tab-cari .cr-f input, #tab-cari .cr-f select {
+      height: 34px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
+      font: inherit; font-size: .86rem; padding: 0 10px; outline: none; }
+    #tab-cari .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; border-color: var(--cr-pri); box-shadow: 0 0 0 1px var(--cr-pri) inset; }
+    #tab-cari .cr-f select { min-width: 150px; cursor: pointer; }
+    #tab-cari .cr-f input:focus, #tab-cari .cr-f select:focus { border-color: var(--cr-pri); }
+    #tab-cari #crQx { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none;
+      color: var(--cr-mute); font-size: .95rem; cursor: pointer; padding: 2px 5px; display: none; }
+    #tab-cari .cr-btn { height: 34px; padding: 0 16px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card);
+      color: var(--cr-mute); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    #tab-cari .cr-btn:hover { background: var(--cr-hover); color: var(--cr-text); }
+    #tab-cari .cr-btn.cr-pri { background: var(--cr-pri); border-color: var(--cr-pri); color: #fff; padding: 0 20px; }
+    #tab-cari .cr-btn.cr-pri:hover { filter: brightness(1.08); }
+    #tab-cari .cr-info { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 2px 10px; padding-top: 9px;
+      border-top: 1px solid var(--cr-line); font-size: .78rem; color: var(--cr-mute); }
+    #tab-cari .cr-info b { font-weight: 600; color: var(--cr-text); }
+    #tab-cari .cr-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; }
+    #tab-cari .cr-leg { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; }
+    #tab-cari .cr-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--cr-line); vertical-align: -2px; margin-right: 5px; }
+    #tab-cari .cr-sw.p { background: var(--cr-blue); border-color: #93b4f5; }
+    #tab-cari .cr-sw.u { background: var(--cr-card); }
+    #tab-cari .cr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    #tab-cari .cr-card { background: var(--cr-card); border: 1px solid var(--cr-line); border-radius: 10px; overflow: hidden; min-width: 0; }
+    #tab-cari .cr-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; }
+    #tab-cari .cr-hd h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .92rem; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
+    #tab-cari .cr-hd h3 i { display: inline-block; width: 4px; height: 17px; border-radius: 2px; background: var(--cr-pri); }
+    #tab-cari .cr-hd h3 i.g { background: #16a34a; }
+    #tab-cari .cr-hd select { height: 28px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
+      font: inherit; font-size: .8rem; padding: 0 8px; cursor: pointer; }
+    #tab-cari .cr-cnt { font-size: .78rem; color: var(--cr-mute); white-space: nowrap; }
+    #tab-cari .cr-scroll { overflow: auto; height: calc(100vh - 255px); min-height: 300px; border-top: 1px solid var(--cr-line); }
+    #tab-cari table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    #tab-cari thead { position: sticky; top: 0; z-index: 3; }
+    #tab-cari th { background: var(--cr-head); color: var(--cr-text); font-weight: 700; padding: 10px 12px; white-space: nowrap;
+      border-right: 1px solid var(--cr-line); border-bottom: 1px solid var(--cr-line); }
+    #tab-cari td { padding: 9px 12px; white-space: nowrap; border-bottom: 1px solid var(--cr-line); border-right: 1px solid var(--cr-line);
+      vertical-align: middle; color: var(--cr-text); background: var(--cr-card); }
+    #tab-cari td:last-child, #tab-cari th:last-child { border-right: 0; }
+    #tab-cari tr:hover td { background: var(--cr-hover); }
+    #tab-cari tr.cr-paid td { background: var(--cr-blue); }
+    #tab-cari tr.cr-paid:hover td { background: var(--cr-blue-h); }
+    #tab-cari tr.cr-batal td { opacity: .55; }
+    #tab-cari td.c { text-align: center; }
+    #tab-cari td.r { text-align: right; font-variant-numeric: tabular-nums; }
+    #tab-cari .cr-fk { display: inline-flex; align-items: center; gap: 8px; }
+    #tab-cari .cr-tg { width: 20px; height: 18px; line-height: 1; border: 1px solid #93b4f5; border-radius: 4px; background: #eaf2ff;
+      color: var(--cr-pri); font-size: .6rem; cursor: pointer; padding: 0; }
+    #tab-cari .cr-kat { display: inline-block; padding: 3px 9px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
+    #tab-cari .cr-kat.rupa { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+    #tab-cari .cr-kat.fitri { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    #tab-cari .cr-ket { display: inline-block; padding: 2px 10px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; }
+    #tab-cari .cr-ket.l { background: #dcfce7; border-color: #86efac; color: #166534; }
+    #tab-cari .cr-ket.t { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    #tab-cari .cr-ket.x { background: var(--cr-head); border-color: var(--cr-line); color: var(--cr-mute); }
+    #tab-cari .cr-bd { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #fee2e2; color: #b91c1c; font-size: .66rem; font-weight: 700; }
+    #tab-cari tr.cr-det td { padding: 0; background: var(--cr-card); }
+    #tab-cari .cr-dt { margin: 6px 0 8px 24px; width: auto; min-width: 520px; font-size: .76rem; }
+    #tab-cari .cr-dt thead { position: static; }
+    #tab-cari .cr-dt th { background: var(--cr-card); font-weight: 600; color: var(--cr-mute); padding: 6px 12px; border-right: 0; }
+    #tab-cari .cr-dt td { padding: 5px 12px; border-right: 0; }
+    #tab-cari .cr-empty { padding: 46px 16px; text-align: center; color: var(--cr-mute); font-size: .86rem; }
+    #tab-cari .cr-more { border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card); color: var(--cr-pri);
+      font: inherit; font-size: .8rem; font-weight: 600; padding: 6px 16px; cursor: pointer; }
+    @media (max-width: 960px) {
+      #tab-cari .cr-grid { grid-template-columns: 1fr; }
+      #tab-cari .cr-scroll { height: 60vh; }
+      #tab-cari .cr-leg { margin-left: 0; }
+      #tab-cari .cr-btn { flex: 1 1 auto; }
+    }
+  </style>
 </head>
 <body>
 
@@ -934,6 +1018,7 @@
         <button type="button" class="um-btn btn-cyber" id="tgTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Cetak Tagihan Tempo</span> <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn btn-cyber btn-uang" id="umTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9.2c-.4-.8-1.4-1.3-2.8-1.3-1.6 0-2.6.8-2.6 1.9 0 2.7 5.4 1.4 5.4 4.1 0 1.2-1.1 2-2.8 2-1.4 0-2.5-.6-3-1.5M12 6.5v1.4M12 16.1v1.4"></path></svg><span>Uang Masuk</span> <span class="tab-n" id="umN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
+        <button type="button" class="tab um-btn" data-tab="cari">🔍 Cari</button>
         <div class="tab-gear" id="tabGear">
           <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
           <div class="gear-dd" id="gearDd">
@@ -1077,6 +1162,40 @@
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
         <div class="pagination" id="page-lengkap"></div>
+      </div>
+
+      <div class="tab-content" id="tab-cari">
+        <div class="cr-wrap">
+          <div class="cr-bar">
+            <label class="cr-f cr-grow">CARI TOKO / CUSTOMER
+              <span class="cr-inwrap"><input type="text" id="crQ" autocomplete="off" placeholder="Ketik nama toko / customer, lalu tekan Cari"><button type="button" id="crQx" title="Hapus kata kunci">✕</button></span>
+            </label>
+            <label class="cr-f">KATEGORI PRODUK
+              <select id="crKat"><option value="">Semua Kategori</option><option value="MINYAK">Minyak Fitri</option><option value="RUPA">Rupa-Rupa</option></select>
+            </label>
+            <label class="cr-f">SALES
+              <select id="crSales"><option value="">Semua Sales</option></select>
+            </label>
+            <button type="button" class="cr-btn cr-pri" id="crGo">Cari</button>
+            <button type="button" class="cr-btn" id="crReset">✕ Reset</button>
+            <button type="button" class="cr-btn" id="crXls">⬇ Excel</button>
+          </div>
+          <div class="cr-info">
+            <span><i class="cr-dot"></i>Penjualan: <b id="crNJ">0</b> baris</span>
+            <span><i class="cr-dot"></i>Uang Masuk: <b id="crNU">0</b> faktur</span>
+            <span class="cr-leg"><span><i class="cr-sw p"></i>sudah ada uang masuk</span><span><i class="cr-sw u"></i>belum ada</span></span>
+          </div>
+          <div class="cr-grid">
+            <section class="cr-card">
+              <div class="cr-hd"><h3><i></i>DATA PENJUALAN</h3><select id="crMonJ" title="Filter bulan"><option value="">Semua Bulan</option></select><span class="cr-cnt" id="crCntJ"></span></div>
+              <div class="cr-scroll" id="crSJ"></div>
+            </section>
+            <section class="cr-card">
+              <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><select id="crMonU" title="Filter bulan"><option value="">Semua Bulan</option></select><span class="cr-cnt" id="crCntU"></span></div>
+              <div class="cr-scroll" id="crSU"></div>
+            </section>
+          </div>
+        </div>
       </div>
 
       <div class="tab-content" id="tab-batal">
@@ -1392,6 +1511,7 @@
 
     const tabState = {
       lengkap:     { data: [], filtered: [], page: 1, search: '' },
+      cari:        { data: [], filtered: [], page: 1, search: '' },
       batal:       { data: [], filtered: [], page: 1, search: '' },
       uangmasuk:   { data: [], filtered: [], page: 1, search: '' },
       tagihan:     { data: [], filtered: [], page: 1, search: '' },
@@ -2200,6 +2320,7 @@
     });
 
     function renderTab(key) {
+      if (key === 'cari') { if (window.cariRender) window.cariRender(); return; }
       if (key === 'uangmasuk' || key === 'tagihan' || key === 'panduan') return;
       if (key === 'lengkap') { if (tabState.lengkap.dirty && overdueOnly) applyFilter('lengkap'); tjAlertUpdate(); }
       if (tabState[key].dirty) applyFilter(key);
@@ -4945,6 +5066,247 @@
     var b = document.getElementById(id);
     if (b) b.addEventListener('click', function () { document.body.classList.add('tg-clicked'); });
   });
+})();
+</script>
+<script>
+/* ===== TAB CARI: cari toko/customer -> tampilkan Data Penjualan (kiri) dan Data Uang Masuk (kanan) berdampingan =====
+   Baris penjualan berlatar biru = faktur itu sudah ada di Uang Masuk (arsip + yang sedang aktif); putih = belum ada. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var tabEl = $('tab-cari'); if (!tabEl) return;
+  var LIM = 150;
+  var umAll = [], umFkSet = new Set();
+  var byFk = null, byFkSrc = null, byFkLen = -1;
+  var state = null, openSet = new Set(), limJ = LIM, limU = LIM;
+
+  function fmt(n) { return (n === '' || n == null) ? '' : formatNum(n); }
+  function monLabel(k) { var p = k.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
+  function toks(q) { return q.toLowerCase().split(/\s+/).filter(Boolean); }
+  function hit(h, t) { for (var i = 0; i < t.length; i++) if (h.indexOf(t[i]) < 0) return false; return true; }
+  function katOf(p) { return MINYAK_RE.test(String(p || '')) ? 'MINYAK' : 'RUPA'; }
+
+  function build() {
+    if (byFk && byFkSrc === allData && byFkLen === allData.length) return;
+    byFk = new Map();
+    for (var i = 0; i < allData.length; i++) {
+      var r = allData[i], k = fkey(r); if (!k) continue;
+      var a = byFk.get(k); if (!a) { a = []; byFk.set(k, a); } a.push(r);
+    }
+    byFkSrc = allData; byFkLen = allData.length;
+  }
+
+  async function loadUM() {
+    var out = [], seen = new Set();
+    try {
+      var list = await arList('um');
+      list.forEach(function (x) {
+        var d = x.rec.date;
+        (x.rec.items || []).forEach(function (it) {
+          if (!it || !it.fk) return;
+          var k = d + '|' + it.fk; if (seen.has(k)) return; seen.add(k); out.push({ date: d, it: it });
+        });
+      });
+    } catch (e) { console.warn('Cari: arsip Uang Masuk gagal dimuat', e); }
+    try {
+      var d0 = umMeta.date || umTodayISO();
+      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
+    } catch (e) {}
+    umAll = out; umFkSet = new Set(out.map(function (x) { return x.it.fk; }));
+  }
+
+  function fillSales() {
+    var sel = $('crSales'), cur = sel.value, m = new Map();
+    allData.forEach(function (r) { var k = sKey(r); if (k && !m.has(k)) m.set(k, String(r.Sales).trim()); });
+    umAll.forEach(function (x) { var s = String(x.it.sales || '').trim(), k = s.toUpperCase(); if (k && !m.has(k)) m.set(k, s); });
+    var arr = Array.from(m.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
+    sel.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
+    sel.value = m.has(cur) ? cur : '';
+  }
+
+  function fillMonths(sel, keys) {
+    var cur = sel.value, u = Array.from(new Set(keys.filter(Boolean))).sort().reverse();
+    sel.innerHTML = '<option value="">Semua Bulan</option>' + u.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
+    sel.value = u.indexOf(cur) >= 0 ? cur : '';
+  }
+
+  function search() {
+    build();
+    var q = $('crQ').value.trim(), kat = $('crKat').value, sales = $('crSales').value;
+    $('crQx').style.display = q ? 'block' : 'none';
+    if (!q && !kat && !sales) { state = null; render(); return; }
+    var t = toks(q), groups = [], matched = new Set();
+    byFk.forEach(function (lines, fk) {
+      var f = lines[0];
+      if (sales && sKey(f) !== sales) return;
+      if (t.length && !hit((String(f.Customer || '') + ' ' + String(f['Kd Customer'] || '') + ' ' + String(f['No. Faktur'] || '')).toLowerCase(), t)) return;
+      var rp = [], mn = [];
+      lines.forEach(function (l) { (katOf(l.Produk) === 'MINYAK' ? mn : rp).push(l); });
+      var parts = []; if (rp.length) parts.push(['RUPA', rp]); if (mn.length) parts.push(['MINYAK', mn]);
+      parts.forEach(function (p) {
+        if (kat && p[0] !== kat) return;
+        matched.add(fk);
+        groups.push({ fk: fk, kat: p[0], lines: p[1], f: f, dk: dateKey(f.Tanggal) || '', mk: monthKey(f.Tanggal) || '' });
+      });
+    });
+    groups.sort(function (a, b) { return a.dk < b.dk ? 1 : a.dk > b.dk ? -1 : a.fk < b.fk ? 1 : a.fk > b.fk ? -1 : (a.kat === 'RUPA' ? -1 : 1); });
+    var ums = umAll.filter(function (x) {
+      var it = x.it;
+      if (sales && String(it.sales || '').trim().toUpperCase() !== sales) return false;
+      if (kat && (it.jenis === 'M' ? 'MINYAK' : 'RUPA') !== kat) return false;
+      if (!t.length) return true;
+      if (matched.has(it.fk)) return true;
+      return hit((String(it.toko || '') + ' ' + String(it.noFaktur || '') + ' ' + it.fk).toLowerCase(), t);
+    });
+    ums.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.it.fk < b.it.fk ? 1 : -1; });
+    state = { q: q, groups: groups, ums: ums };
+    fillMonths($('crMonJ'), groups.map(function (g) { return g.mk; }));
+    fillMonths($('crMonU'), ums.map(function (x) { return String(x.date).slice(0, 7); }));
+    limJ = limU = LIM;
+    render();
+  }
+
+  function viewJ() {
+    var mon = $('crMonJ').value, seen = new Set();
+    return state.groups.filter(function (g) { return !mon || g.mk === mon; }).map(function (g) {
+      var first = !seen.has(g.fk); seen.add(g.fk); return { g: g, first: first };
+    });
+  }
+  function viewU() {
+    var mon = $('crMonU').value;
+    return state.ums.filter(function (x) { return !mon || String(x.date).slice(0, 7) === mon; });
+  }
+  function cntText(rows, fks) { return rows === fks ? rows + ' faktur' : rows + ' baris · ' + fks + ' faktur'; }
+
+  function totalFaktur(g) {
+    var t = invTotals.get(g.fk);
+    if (t == null) { t = 0; g.lines.forEach(function (l) { t += Number(ibT(l)) || 0; }); }
+    return t;
+  }
+
+  function renderJ() {
+    var box = $('crSJ'), keep = box.scrollTop, v = viewJ();
+    var fks = new Set(v.map(function (x) { return x.g.fk; }));
+    $('crCntJ').textContent = cntText(v.length, fks.size);
+    if (!v.length) { box.innerHTML = '<div class="cr-empty">Tidak ada data penjualan yang cocok.</div>'; return; }
+    var h = '<table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Produk</th><th>TOTAL<br>FAKTUR</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Bayar</th></tr></thead><tbody>';
+    v.slice(0, limJ).forEach(function (x) {
+      var g = x.g, f = g.f, key = g.fk + '|' + g.kat, open = openSet.has(key), paid = umFkSet.has(g.fk), bt = batalMap[g.fk];
+      h += '<tr class="' + (paid ? 'cr-paid' : '') + (bt ? ' cr-batal' : '') + '">' +
+        '<td class="c">' + pe(f.Tanggal) + '</td>' +
+        '<td><span class="cr-fk">' + pe(f['No. Faktur']) + '<button type="button" class="cr-tg" data-k="' + pe(key) + '" title="Rincian item">' + (open ? '▼' : '▲') + '</button></span></td>' +
+        '<td class="c"><span class="cr-kat ' + (g.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + (g.kat === 'MINYAK' ? 'FITRI' : 'RUPA-RUPA') + '</span></td>' +
+        '<td class="r">' + (x.first ? fmt(totalFaktur(g)) + (bt ? '<span class="cr-bd">BATAL</span>' : '') : '') + '</td>' +
+        '<td>' + pe(f.Customer) + '</td><td>' + pe(f.Alamat) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="c">' + pe(f.Pembayaran) + '</td></tr>';
+      if (open) {
+        h += '<tr class="cr-det"><td colspan="8"><table class="cr-dt"><thead><tr><th>Produk</th><th>Jumlah</th><th>Satuan</th><th>Harga Jual</th><th>Discount</th><th>Total</th></tr></thead><tbody>';
+        g.lines.forEach(function (l) {
+          h += '<tr><td>' + pe(l.Produk) + '</td><td class="c">' + fmt(ibQ(l)) + '</td><td class="c">' + pe(l.Satuan) + '</td><td class="r">' + fmt(l['Harga Jual']) + '</td><td class="c">' + fmt(l.Discount) + '</td><td class="r">' + fmt(ibT(l)) + '</td></tr>';
+        });
+        h += '</tbody></table></td></tr>';
+      }
+    });
+    if (v.length > limJ) h += '<tr><td colspan="8" class="c"><button type="button" class="cr-more" data-p="J">Tampilkan lebih banyak (sisa ' + (v.length - limJ) + ')</button></td></tr>';
+    box.innerHTML = h + '</tbody></table>';
+    box.scrollTop = keep;
+  }
+
+  function ketBadge(k) {
+    k = String(k || '').trim().toUpperCase();
+    if (!k) return '';
+    return '<span class="cr-ket ' + (k === 'LUNAS' ? 'l' : /^TITIP/.test(k) ? 't' : 'x') + '">' + pe(k) + '</span>';
+  }
+  function ddmm(iso) { var s = String(iso || ''); return s.length >= 10 ? s.slice(8, 10) + '-' + s.slice(5, 7) : s; }
+  function bayar(it) { return { c: (Number(it.mc) || 0) + (Number(it.rc) || 0), t: (Number(it.mt) || 0) + (Number(it.rt) || 0) }; }
+
+  function renderU() {
+    var box = $('crSU'), keep = box.scrollTop, v = viewU();
+    var fks = new Set(v.map(function (x) { return x.it.fk; }));
+    $('crCntU').textContent = cntText(v.length, fks.size);
+    if (!v.length) { box.innerHTML = '<div class="cr-empty">Belum ada uang masuk yang cocok.</div>'; return; }
+    var h = '<table><thead><tr><th>Tgl</th><th>Tgl Faktur</th><th>No. Faktur</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Tagihan</th><th>Cash</th><th>Transfer</th></tr></thead><tbody>';
+    v.slice(0, limU).forEach(function (x) {
+      var it = x.it, b = bayar(it);
+      h += '<tr class="cr-paid"><td class="c" title="' + pe(x.date) + '">' + pe(ddmm(x.date)) + '</td><td class="c">' + pe(it.tgl) + '</td><td class="c">' + pe(it.noFaktur || it.fk) + '</td>' +
+        '<td class="c">' + ketBadge(it.ket) + '</td><td>' + pe(it.toko) + '</td><td>' + pe(it.alamat) + '</td><td class="c">' + pe(it.sales) + '</td>' +
+        '<td class="r">' + fmt(it.tagihan) + '</td><td class="r">' + fmt(b.c || '') + '</td><td class="r">' + fmt(b.t || '') + '</td></tr>';
+    });
+    if (v.length > limU) h += '<tr><td colspan="10" class="c"><button type="button" class="cr-more" data-p="U">Tampilkan lebih banyak (sisa ' + (v.length - limU) + ')</button></td></tr>';
+    box.innerHTML = h + '</tbody></table>';
+    box.scrollTop = keep;
+  }
+
+  function render() {
+    $('crNJ').textContent = allData.length.toLocaleString('id-ID');
+    $('crNU').textContent = umFkSet.size.toLocaleString('id-ID');
+    if (!state) {
+      var hint = '<div class="cr-empty">Ketik nama toko / customer di kolom atas, lalu klik <b>Cari</b>.</div>';
+      $('crSJ').innerHTML = hint; $('crSU').innerHTML = hint;
+      $('crCntJ').textContent = ''; $('crCntU').textContent = '';
+      fillMonths($('crMonJ'), []); fillMonths($('crMonU'), []);
+      return;
+    }
+    renderJ(); renderU();
+  }
+
+  async function exportXls() {
+    if (!state) { pbToast('Cari dulu, baru simpan Excel'); return; }
+    try { await window.libsReady; } catch (e) {}
+    if (!window.XLSX) { pbToast('Library Excel belum termuat — cek koneksi lalu coba lagi'); return; }
+    var A = [['Tanggal', 'No. Faktur', 'Kategori', 'Produk', 'Jumlah', 'Satuan', 'Harga Jual', 'Discount', 'Total', 'Total Faktur', 'Customer', 'Alamat', 'Sales', 'Pembayaran', 'Uang Masuk']];
+    viewJ().forEach(function (x) {
+      var g = x.g, f = g.f;
+      g.lines.forEach(function (l, i) {
+        A.push([f.Tanggal, f['No. Faktur'], g.kat === 'MINYAK' ? 'FITRI' : 'RUPA-RUPA', l.Produk, Number(ibQ(l)) || 0, l.Satuan, Number(l['Harga Jual']) || 0, Number(l.Discount) || 0, Number(ibT(l)) || 0,
+          (x.first && i === 0) ? totalFaktur(g) : '', f.Customer, f.Alamat, f.Sales, f.Pembayaran, umFkSet.has(g.fk) ? 'Sudah' : 'Belum']);
+      });
+    });
+    var B = [['Tgl', 'Tgl Faktur', 'No. Faktur', 'Ket', 'Nama Toko', 'Alamat', 'Sales', 'Kategori', 'Tagihan', 'Cash', 'Transfer']];
+    viewU().forEach(function (x) {
+      var it = x.it, b = bayar(it);
+      B.push([x.date, it.tgl, it.noFaktur || it.fk, it.ket || '', it.toko, it.alamat, it.sales, it.jenis === 'M' ? 'FITRI' : 'RUPA-RUPA', Number(it.tagihan) || 0, b.c, b.t]);
+    });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(A), 'Penjualan');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(B), 'Uang Masuk');
+    var nm = (state.q || 'semua').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'semua';
+    XLSX.writeFile(wb, 'Cari_' + nm + '.xlsx');
+  }
+
+  function reset() {
+    $('crQ').value = ''; $('crKat').value = ''; $('crSales').value = '';
+    $('crQx').style.display = 'none';
+    state = null; openSet.clear(); limJ = limU = LIM; render();
+    $('crQ').focus();
+  }
+
+  $('crGo').addEventListener('click', search);
+  $('crQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+  $('crQ').addEventListener('input', function () { $('crQx').style.display = $('crQ').value ? 'block' : 'none'; });
+  $('crQx').addEventListener('click', function () { $('crQ').value = ''; $('crQx').style.display = 'none'; $('crQ').focus(); });
+  $('crReset').addEventListener('click', reset);
+  $('crXls').addEventListener('click', exportXls);
+  $('crKat').addEventListener('change', function () { if (state) search(); });
+  $('crSales').addEventListener('change', function () { if (state) search(); });
+  $('crMonJ').addEventListener('change', function () { limJ = LIM; if (state) renderJ(); });
+  $('crMonU').addEventListener('change', function () { limU = LIM; if (state) renderU(); });
+  tabEl.addEventListener('click', function (e) {
+    var tg = e.target.closest('.cr-tg');
+    if (tg) { var k = tg.dataset.k; if (openSet.has(k)) openSet.delete(k); else openSet.add(k); renderJ(); return; }
+    var mo = e.target.closest('.cr-more');
+    if (mo) { if (mo.dataset.p === 'J') { limJ += LIM; renderJ(); } else { limU += LIM; renderU(); } }
+  });
+
+  /* dipanggil renderTab('cari') setiap tab Cari dibuka */
+  window.cariRender = function () {
+    fillSales();
+    render();
+    loadUM().then(function () { fillSales(); if (state) search(); else render(); }).catch(function () {});
+  };
+
+  /* sembunyikan filter bulan/tanggal header selama tab Cari aktif (tab ini punya filter sendiri) */
+  new MutationObserver(function () { document.body.classList.toggle('cr-on', tabEl.classList.contains('active')); })
+    .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>
