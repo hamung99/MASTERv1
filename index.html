@@ -1722,14 +1722,13 @@
 
 
     // ===== Penyimpanan permanen (IndexedDB) =====
-    /* ===== TAHUN APLIKASI =====
-       Untuk aplikasi tahun berikutnya: salin file ini, lalu ubah HANYA baris di bawah (mis. '2027').
-       Tahun '2026' memakai nama penyimpanan lama (data yang sudah ada tetap terbaca);
-       tahun lain otomatis memakai penyimpanan terpisah sehingga data tidak tercampur / saling menimpa. */
-    const APP_YEAR = '2026';
-    const DB_SFX = APP_YEAR === '2026' ? '' : '-' + APP_YEAR;
+    /* ===== PENYIMPANAN TUNGGAL (tidak dipisah per tahun) =====
+       Semua data memakai satu penyimpanan yang sama sepanjang tahun, sehingga piutang yang menyeberang
+       pergantian tahun tetap terbawa. Nama penyimpanan sama dengan versi 2026 (data lama tetap terbaca).
+       Filter bulan terbentuk otomatis dari data (mis. "Januari 2027"). Tidak perlu mengganti file tiap tahun. */
+    const DB_SFX = '';
     const BC_NAME = 'laporan-data' + DB_SFX;
-    document.title = 'Tagihan & Uang Masuk ' + APP_YEAR;
+    document.title = 'Tagihan & Uang Masuk';
     const PJ_DB = 'pj-v1' + DB_SFX, PJ_ST = 'pj-data';
     function pjOpen() {
       return new Promise((ok, no) => {
