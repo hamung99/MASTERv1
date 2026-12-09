@@ -1062,6 +1062,32 @@
     :root[data-theme="dark"] #tab-piutang .pt-an-b.w { border-color: #78531a; background: #3a2d0e; color: #fcd34d; }
     :root[data-theme="dark"] #tab-piutang .pt-an-b.i { border-color: #1e3a8a; background: #14213d; color: #93c5fd; }
     #tab-piutang .pt-an-d div { padding: 1px 0; }
+    #tab-piutang .pt-tbl tbody tr[data-fk] { cursor: pointer; }
+    #tab-piutang .pt-tbl tbody tr[data-fk]:hover td { background: var(--cr-hover); }
+    #tab-piutang .pt-md { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.5); align-items: center; justify-content: center; padding: 14px; }
+    #tab-piutang .pt-md.on { display: flex; }
+    #tab-piutang .pt-mb { width: min(940px, 100%); max-height: 92vh; overflow: auto; background: var(--cr-card); color: var(--cr-text); border: 1px solid var(--cr-line); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+    #tab-piutang .pt-mh { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--cr-head); border-bottom: 1px solid var(--cr-line); }
+    #tab-piutang .pt-mh h3 { margin: 0; font-size: 1rem; font-weight: 700; margin-right: auto; }
+    #tab-piutang .pt-mh button { border: 1px solid var(--cr-line); background: var(--cr-card); color: var(--cr-text); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 1rem; }
+    #tab-piutang .pt-ms { padding: 14px 18px 4px; }
+    #tab-piutang .pt-ms h4 { margin: 0 0 8px; font-size: .8rem; letter-spacing: .04em; color: var(--cr-mute); font-weight: 700; }
+    #tab-piutang .pt-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 16px; }
+    #tab-piutang .pt-kv span { display: block; font-size: .68rem; color: var(--cr-mute); }
+    #tab-piutang .pt-kv b { font-size: .86rem; font-weight: 600; word-break: break-word; }
+    #tab-piutang .pt-am { display: flex; flex-wrap: wrap; gap: 10px; }
+    #tab-piutang .pt-am div { flex: 1 1 150px; border: 1px solid var(--cr-line); border-radius: 8px; padding: 8px 12px; }
+    #tab-piutang .pt-am span { display: block; font-size: .68rem; color: var(--cr-mute); }
+    #tab-piutang .pt-am b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+    #tab-piutang .pt-am .rd b { color: #b91c1c; }
+    #tab-piutang .pt-ai { border: 1px solid #fca5a5; background: #fff1f1; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; font-size: .82rem; }
+    #tab-piutang .pt-ai.w { border-color: #fcd34d; background: #fffbeb; }
+    :root[data-theme="dark"] #tab-piutang .pt-ai { border-color: #7f1d1d; background: #2a1414; }
+    :root[data-theme="dark"] #tab-piutang .pt-ai.w { border-color: #78531a; background: #2a2210; }
+    #tab-piutang .pt-ai .sg { margin-top: 4px; color: var(--cr-mute); font-size: .76rem; }
+    #tab-piutang .pt-ms .cr-scroll { height: auto; max-height: 260px; border: 1px solid var(--cr-line); border-radius: 8px; }
+    #tab-piutang .pt-ms table.pt-tbl { width: 100%; }
+    #tab-piutang .pt-mf { padding: 8px 18px 16px; }
     #tab-piutang .pt-an-ok { padding: 22px 16px; text-align: center; color: #15803d; font-size: .86rem; font-weight: 600; }
 </style>
 </head>
@@ -1295,6 +1321,7 @@
               <span class="cr-cnt" id="ptAnCnt"></span></div>
             <div class="cr-scroll" id="ptAnBody"></div>
           </section>
+          <div class="pt-md" id="ptMd"><div class="pt-mb" id="ptMb" role="dialog" aria-modal="true"></div></div>
         </div>
       </div>
 
@@ -5772,7 +5799,9 @@
           s1 = Math.max(0, awal - p1.bayar); s2 = Math.max(0, awal - p1.bayar - p2.bayar); s3 = sisa;
         }
       }
-      out.push({ fk: fk, tot: total, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
+      out.push({ fk: fk, tot: total,
+        pays: pays, src: { um: u ? { tag: u.tag, paid: u.paid, lunas: u.lunas, pays: u.pays.slice() } : null,
+          te: te ? { tag: umNum(te.tagihan) || total, paid: ttPaid(te), st: te.status } : null, tg: !!g }, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
         cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
         lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket,
         mk: monthKey(f.Tanggal) || '', bb: typeof bbSet !== 'undefined' && bbSet.has(fk),
@@ -5833,7 +5862,7 @@
     rows.slice(0, lim).forEach(function (r) {
       var j = jtCls(r), od = (r.lewat != null && r.lewat > 0) ? r.lewat : (r.lewat === 0 ? 0 : '');
       var t3tip = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dan seterusnya dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
-      h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
+      h += '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
         '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
         '<td class="c pt-kp"><span class="cr-kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
         '<td class="r">' + rp(r.awal) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
@@ -5913,7 +5942,7 @@
     var h = '<table class="pt-tbl"><thead><tr><th>Tgl Faktur</th><th>Sales</th><th>No. Faktur</th><th>Customer</th><th>Total Faktur</th><th>Tagihan Awal</th><th>Total Bayar</th><th>Sisa</th><th>Status</th><th>Jenis Anomali</th><th>Keterangan</th></tr></thead><tbody>';
     list.slice(0, 500).forEach(function (x) {
       var r = x.r;
-      h += '<tr><td class="c">' + pe(r.tgl) + '</td><td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
+      h += '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
         '<td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="r">' + rp(r.tot) + '</td><td class="r">' + rp(r.awal) + '</td>' +
         '<td class="r">' + rp(r.paid) + '</td><td class="r">' + rp(r.sisa) + '</td>' +
         '<td class="c"><span class="cr-ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + stTxt(r) + '</span></td>' +
@@ -5923,6 +5952,55 @@
     if (list.length > 500) h += '<tr><td colspan="11" class="c">Menampilkan 500 pertama dari ' + list.length + ' — persempit dengan filter di atas, atau unduh Excel untuk semuanya.</td></tr>';
     bar.innerHTML = h + '</tbody></table>';
   }
+
+  /* ===== MODAL DETAIL FAKTUR + ANOMALI ===== */
+  var AN_SARAN = {
+    DIFF: 'Buka tab Uang Masuk, cari faktur ini, lalu samakan nominal dan status LUNAS dengan Data Penjualan.',
+    OVER: 'Cek apakah pembayaran tercatat dobel atau nominal salah ketik.',
+    LUNASKRG: 'Cek apakah ada potongan / retur / pembulatan. Jika ya, catat di Ket; jika tidak, koreksi nominal bayar.',
+    TAGBEDA: 'Cek apakah faktur direvisi / ada retur sehingga tagihan berbeda dari total faktur.',
+    NODETAIL: 'Cek rincian pembayaran di Cek Titip atau Uang Masuk.',
+    NOTGL: 'Lengkapi tanggal bayar yang kosong.',
+    TGLMUNDUR: 'Tanggal bayar atau tanggal faktur kemungkinan salah input.',
+    TGLFK: 'Perbaiki tanggal faktur di Data Penjualan.',
+    MASTER: 'Lengkapi data Sales / Customer / Kode / Alamat di Data Penjualan.'
+  };
+  function closeDetail() { $('ptMd').classList.remove('on'); }
+  function openDetail(fk) {
+    var r = null; for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) { r = recs[i]; break; }
+    if (!r) return;
+    var an = anomOf(r), sc = r.src || {}, kv = function (l, v) { return '<div><span>' + l + '</span><b>' + (v === '' || v == null ? '-' : pe(v)) + '</b></div>'; };
+    var h = '<div class="pt-mh"><h3>Faktur ' + pe(r.no) + ' — ' + pe(r.cust) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
+    h += '<div class="pt-ms"><h4>DATA FAKTUR</h4><div class="pt-kv">' +
+      kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
+      kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Kd Customer', r.kd) + kv('Alamat', r.alamat) + kv('Ket', r.ket) + '</div></div>';
+    h += '<div class="pt-ms"><h4>ANGKA</h4><div class="pt-am"><div><span>Total Faktur (Penjualan)</span><b>' + rp(r.tot) + '</b></div><div><span>Tagihan Awal</span><b>' + rp(r.awal) + '</b></div>' +
+      '<div><span>Total Bayar</span><b>' + rp(r.paid) + '</b></div><div class="rd"><span>Sisa Piutang</span><b>' + rp(r.sisa) + '</b></div></div></div>';
+    h += '<div class="pt-ms"><h4>ANOMALI (' + an.length + ')</h4>' + (an.length ? an.map(function (q) {
+      return '<div class="pt-ai' + (AN_WARN[q.k] ? ' w' : '') + '"><span class="pt-an-b' + (AN_WARN[q.k] ? ' w' : '') + '">' + pe(AN_LBL[q.k]) + '</span> ' + pe(q.d) +
+        '<div class="sg">➜ ' + pe(AN_SARAN[q.k] || '') + '</div></div>';
+    }).join('') : '<div class="pt-an-ok">✓ Tidak ada anomali pada faktur ini.</div>') + '</div>';
+    /* rincian pembayaran per sumber */
+    var rows = [], lab = sc.te ? 'Cek Titip' : (sc.um ? 'Uang Masuk' : 'Data Tagihan'), run = r.awal;
+    (r.pays || []).forEach(function (q) { run = Math.max(0, run - q.bayar); rows.push([lab + ' (dipakai)', q.tgl, q.bayar, run]); });
+    if (sc.te && sc.um) sc.um.pays.forEach(function (q) { rows.push(['Uang Masuk', q.tgl, q.bayar, '']); });
+    h += '<div class="pt-ms"><h4>RINCIAN PEMBAYARAN</h4>' + (rows.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Sumber</th><th>Tgl Bayar</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>' +
+      rows.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="c">' + (q[1] ? pe(dmy(q[1])) : '<i style="color:#b91c1c">kosong</i>') + '</td><td class="r">' + rp(q[2]) + '</td><td class="r">' + (q[3] === '' ? '' : rp(q[3])) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<div class="cr-empty" style="padding:14px">Belum ada pembayaran tercatat.</div>') + '</div>';
+    /* perbandingan antar sumber data */
+    var cmp = [['Data Penjualan', rp(r.tot), '-', 'Total faktur']];
+    cmp.push(['Uang Masuk', sc.um ? rp(sc.um.tag) : '-', sc.um ? rp(sc.um.paid) : '-', sc.um ? (sc.um.lunas ? 'Ket: LUNAS' : 'Belum ditandai lunas') : 'Tidak ditemukan']);
+    cmp.push(['Cek Titip', sc.te ? rp(sc.te.tag) : '-', sc.te ? rp(sc.te.paid) : '-', sc.te ? (sc.te.st === 'L' ? 'Status: Lunas' : 'Status: belum lunas') : 'Tidak ditemukan']);
+    cmp.push(['Dipakai di tabel Piutang', rp(r.awal), rp(r.paid), 'Sisa ' + rp(r.sisa) + ' · ' + r.st]);
+    h += '<div class="pt-ms pt-mf"><h4>PERBANDINGAN SUMBER DATA</h4><div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Sumber</th><th>Tagihan</th><th>Total Bayar</th><th>Keterangan</th></tr></thead><tbody>' +
+      cmp.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="r">' + q[1] + '</td><td class="r">' + q[2] + '</td><td>' + pe(q[3]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    $('ptMb').innerHTML = h; $('ptMd').classList.add('on'); $('ptMb').scrollTop = 0;
+  }
+  $('ptMd').addEventListener('click', function (e) { if (e.target === $('ptMd') || e.target.closest('#ptMx')) closeDetail(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ptMd').classList.contains('on')) closeDetail(); });
+  function rowClick(e) { if (e.target.closest('.cr-more')) return; var tr = e.target.closest('tr[data-fk]'); if (tr) openDetail(tr.getAttribute('data-fk')); }
+  $('ptBody').addEventListener('click', rowClick);
+  $('ptAnBody').addEventListener('click', rowClick);
 
   async function exportXls() {
     if (!view) return;
