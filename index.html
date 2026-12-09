@@ -1486,6 +1486,7 @@
               <li>Klik <b>🖨 Cetak</b> untuk mencetak (Excel ikut terunduh), atau <b>📥 Simpan Excel</b> untuk menyimpan saja.</li>
               <li>Klik <b>📤 Kirim ke COMPACT</b> agar data masuk ke tab UM-MASTER di aplikasi COMPACT. Pertama kali akan diminta <b>Kode Sinkron COMPACT</b> (samakan dengan kode di aplikasi COMPACT), cukup diisi sekali per perangkat. Butuh internet.</li>
               <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang. Pilih tanggalnya, lalu klik <b>📥 Simpan Excel</b> untuk mengunduh file Excel tanpa mencetak.</li>
+              <li><b>📤 Upload Bulan Lalu</b> (di Uang Masuk / dalam Arsip) memasukkan file Excel Laporan Uang Masuk bulan-bulan sebelumnya (1 sheet = 1 hari) ke Arsip. Boleh pilih beberapa file sekaligus. Salah upload? Pilih bulannya di Arsip lalu klik <b>🗑 Hapus Bulan</b>.</li>
             </ol>
           </details>
 
@@ -1555,6 +1556,8 @@
             <button type="button" class="pb-btn" id="umExcel" title="Hanya menyimpan laporan ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="btn-cyber btn-print" id="umPrint" title="Cetak laporan dan otomatis mengunduh file Excel-nya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7" rx="1"></rect></svg><span>Cetak</span></button>
             <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
+            <button type="button" class="pb-btn" id="umUpload" title="Upload file Excel Laporan Uang Masuk bulan-bulan lalu (1 sheet = 1 hari) ke Arsip">📤 Upload Bulan Lalu</button>
+            <input type="file" id="umUpFile" accept=".xlsx,.xls" multiple style="display:none">
             <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
           </div>
           <div class="pb-info" id="umInfo"></div>
@@ -4904,6 +4907,9 @@
         '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
         '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
         '<button type="button" class="pb-btn danger" id="arRemove">Hapus arsip ini</button>' +
+        (type === 'um' ? '<button type="button" class="pb-btn" id="arUpload" title="Upload file Excel bulan-bulan lalu">📤 Upload Bulan Lalu</button>' +
+          '<span style="display:inline-flex;gap:6px;align-items:center;border-left:1px solid #ddd;padding-left:8px"><select id="arMonSel" style="padding:5px;max-width:260px"></select>' +
+          '<button type="button" class="pb-btn danger" id="arRemoveMon" title="Hapus SEMUA arsip pada bulan yang dipilih">🗑 Hapus Bulan</button></span>' : '') +
         '<span id="arInfo" style="color:#666;font-size:.85rem"></span>' +
         '<button type="button" class="pb-btn" id="arCloseBtn" style="margin-left:auto">✕ Tutup</button></div>' +
         '<div id="arBody" style="flex:1;overflow:auto;padding:14px;background:#fff"></div></div>';
@@ -4943,6 +4949,22 @@
         w.document.close();
         setTimeout(() => { w.focus(); w.print(); setTimeout(() => f.remove(), 1500); }, 250);
       };
+      if (type === 'um') {
+        const ms = document.getElementById('arMonSel'), mm = new Map();
+        list.forEach(x => { const k = x.rec.date.slice(0, 7); const o = mm.get(k) || { d: 0, f: 0 }; o.d++; o.f += x.rec.items.length; mm.set(k, o); });
+        const ks = Array.from(mm.keys()).sort().reverse();
+        ms.innerHTML = ks.length ? ks.map(k => '<option value="' + k + '">' + umMonLbl(k) + ' · ' + mm.get(k).d + ' hari · ' + mm.get(k).f + ' faktur</option>').join('') : '<option value="">(belum ada bulan)</option>';
+        ms.disabled = !ks.length;
+        document.getElementById('arUpload').onclick = () => document.getElementById('umUpFile').click();
+        document.getElementById('arRemoveMon').onclick = async () => {
+          const k = ms.value; if (!k) { pbToast('Belum ada arsip bulan untuk dihapus'); return; }
+          const o = mm.get(k);
+          if (!confirm('HAPUS SEMUA arsip Uang Masuk bulan ' + umMonLbl(k) + '?\n\n' + o.d + ' hari / ' + o.f + ' faktur akan dihapus permanen dan TIDAK bisa dikembalikan.\n\nLaporan yang sedang aktif & data penjualan tidak ikut terhapus.')) return;
+          const n = await umDelMonth(k);
+          pbToast('🗑 Arsip ' + umMonLbl(k) + ' dihapus (' + n + ' hari)');
+          arsipOpen(type);
+        };
+      }
       document.getElementById('arRemove').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) return;
         if (!confirm('Hapus arsip ' + arDate(it.rec.date) + ' (' + it.rec.items.length + ' faktur)? Tidak bisa dikembalikan.')) return;
@@ -4951,6 +4973,146 @@
     }
     document.getElementById('tgArsip')?.addEventListener('click', () => arsipOpen('tg'));
     document.getElementById('umArsip').addEventListener('click', () => arsipOpen('um'));
+
+    /* ===== UPLOAD UANG MASUK BULAN LALU (Excel -> Arsip) & HAPUS ARSIP PER BULAN ===== */
+    const umMonLbl = k => arMon[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+    const umP2 = n => String(n).padStart(2, '0');
+    function umXlDate(v) {
+      if (v instanceof Date && !isNaN(v)) return umP2(v.getDate()) + '/' + umP2(v.getMonth() + 1) + '/' + v.getFullYear();
+      if (typeof v === 'number' && v > 20000) { const d = new Date(Math.round((v - 25569) * 86400) * 1000); return umP2(d.getUTCDate()) + '/' + umP2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); }
+      return String(v == null ? '' : v).trim();
+    }
+    const umXlNum = v => { if (typeof v === 'number') return Math.round(v); const n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10); return isNaN(n) ? 0 : n; };
+    /* Baca 1 sheet harian -> { date:'YYYY-MM-DD', items:[...] } (null bila bukan sheet laporan) */
+    function umParseSheet(ws, sheetName) {
+      if (!ws || !ws['!ref']) return null;
+      const rg = XLSX.utils.decode_range(ws['!ref']); rg.s.c = 0; rg.s.r = 0; ws['!ref'] = XLSX.utils.encode_range(rg);
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+      let date = '';
+      for (let i = 0; i < Math.min(rows.length, 12) && !date; i++) {
+        for (const c of (rows[i] || [])) {
+          const m = typeof c === 'string' && c.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+          if (m) { date = m[3] + '-' + umP2(+m[2]) + '-' + umP2(+m[1]); break; }
+        }
+      }
+      if (!date) return null;
+      let mode = '', sales = '';
+      const items = [];
+      rows.forEach(r => {
+        r = r || [];
+        const b = String(r[1] == null ? '' : r[1]).trim().toUpperCase();
+        if (b === 'PIUTANG TEMPO') { mode = 'T'; sales = ''; return; }
+        if (b === 'CASH DROPPING') { mode = 'D'; sales = ''; return; }
+        if (!mode || b === 'TOTAL') return;
+        const nf = String(r[3] == null ? '' : r[3]).trim();
+        if (nf.length < 5 || !/\d/.test(nf) || /^NO\b/i.test(nf) || /FAKTUR/i.test(nf) || !String(r[4] == null ? '' : r[4]).trim()) return;   /* wajib ada angka di no faktur + nama toko (buang baris kosong & tanda tangan) */
+        const sl = String(r[2] == null ? '' : r[2]).trim();
+        if (mode === 'T') { if (sl) sales = sl; } else sales = sl;
+        const mc = umXlNum(r[9]), mt = umXlNum(r[10]), rc = umXlNum(r[11]), rt = umXlNum(r[12]);
+        items.push({
+          fk: nf.toUpperCase(), tab: mode, sales: mode === 'T' ? sales : sl, noFaktur: nf,
+          toko: String(r[4] == null ? '' : r[4]).trim(), alamat: String(r[5] == null ? '' : r[5]).trim(),
+          tgl: umXlDate(r[6]), jt: umXlDate(r[7]), tagihan: umXlNum(r[8]), jenis: (mc + mt) > 0 || (rc + rt) === 0 ? 'M' : 'R',
+          mc: mc, mt: mt, rc: rc, rt: rt, ket: String(r[13] == null ? '' : r[13]).trim()
+        });
+      });
+      return { date: date, items: items };
+    }
+    async function umReadFiles(files) {
+      await window.libsReady;
+      if (!window.XLSX) throw new Error('Library Excel belum termuat (cek koneksi internet lalu coba lagi).');
+      const byDate = new Map(), notes = [];
+      for (const f of files) {
+        let wb;
+        try { wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); }
+        catch (e) { notes.push(f.name + ': file tidak bisa dibaca (' + (e.message || e) + ')'); continue; }
+        wb.SheetNames.forEach(nm => {
+          let r = null;
+          try { r = umParseSheet(wb.Sheets[nm], nm); } catch (e) { console.error(e); }
+          if (!r) { notes.push(f.name + ' › sheet "' + nm + '" dilewati (bukan laporan harian / tanggal tidak ditemukan)'); return; }
+          if (!r.items.length) { notes.push(f.name + ' › sheet "' + nm + '" (' + r.date + ') tidak ada faktur, dilewati'); return; }
+          const cur = byDate.get(r.date) || [];
+          r.items.forEach(x => cur.push(x));
+          byDate.set(r.date, cur);
+        });
+      }
+      return { byDate, notes };
+    }
+    async function umSaveUploaded(byDate) {
+      const db = await arDb();
+      try {
+        await new Promise((ok, no) => {
+          const tx = db.transaction(AR_ST, 'readwrite'), st = tx.objectStore(AR_ST);
+          byDate.forEach((items, date) => {
+            const key = 'um|' + date, g = st.get(key);
+            g.onsuccess = () => {
+              const m = new Map(), old = g.result;
+              if (old && Array.isArray(old.items)) old.items.forEach(x => m.set(x.fk, x));
+              items.forEach(x => m.set(x.fk, x));
+              st.put({ type: 'um', kind: '', date: date, items: Array.from(m.values()), saved: Date.now(), src: 'upload' }, key);
+            };
+          });
+          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+        });
+      } finally { db.close(); }
+      try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('arsip'); bc.close(); } catch (e) {}
+    }
+    async function umDelMonth(ym) {
+      const db = await arDb(); let n = 0;
+      try {
+        await new Promise((ok, no) => {
+          const tx = db.transaction(AR_ST, 'readwrite'), st = tx.objectStore(AR_ST), c = st.openCursor();
+          c.onsuccess = () => { const cur = c.result; if (cur) { const v = cur.value; if (v && v.type === 'um' && String(v.date).slice(0, 7) === ym) { cur.delete(); n++; } cur.continue(); } };
+          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+        });
+      } finally { db.close(); }
+      try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('arsip'); bc.close(); } catch (e) {}
+      return n;
+    }
+    function umUpConfirm(byDate, notes, existing) {
+      return new Promise(resolve => {
+        const mons = new Map();
+        byDate.forEach((items, date) => {
+          const k = date.slice(0, 7), o = mons.get(k) || { d: 0, f: 0, cash: 0, tf: 0, old: 0 };
+          o.d++; o.f += items.length;
+          items.forEach(x => { o.cash += umNum(x.mc) + umNum(x.rc); o.tf += umNum(x.mt) + umNum(x.rt); });
+          mons.set(k, o);
+        });
+        existing.forEach(x => { const o = mons.get(x.rec.date.slice(0, 7)); if (o && byDate.has(x.rec.date)) o.old++; });
+        const ks = Array.from(mons.keys()).sort();
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+        ov.innerHTML = '<div style="background:#fff;color:#111;border-radius:10px;width:min(720px,100%);max-height:92vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.45)">' +
+          '<div style="font-weight:800;font-size:1.05rem;margin-bottom:4px">📤 Upload Uang Masuk Bulan Lalu</div>' +
+          '<div style="color:#555;font-size:.85rem;margin-bottom:10px">Periksa dulu. Data baru masuk ke <b>Arsip</b> setelah Anda klik Simpan.</div>' +
+          '<table style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr style="background:#e8f5e9">' +
+          ['Bulan', 'Hari', 'Faktur', 'Total Cash', 'Total Transfer'].map(h => '<th style="border:1px solid #bbb;padding:4px 6px;text-align:' + (h === 'Bulan' ? 'left' : 'right') + '">' + h + '</th>').join('') + '</tr></thead><tbody>' +
+          ks.map(k => { const o = mons.get(k); return '<tr><td style="border:1px solid #ccc;padding:4px 6px"><b>' + umMonLbl(k) + '</b>' + (o.old ? '<div style="color:#b45309;font-size:.75rem">⚠ ' + o.old + ' tanggal sudah ada di Arsip → digabung per faktur (faktur yang sama diperbarui)</div>' : '') + '</td>' +
+            '<td style="border:1px solid #ccc;padding:4px 6px;text-align:right">' + o.d + '</td><td style="border:1px solid #ccc;padding:4px 6px;text-align:right">' + o.f + '</td>' +
+            '<td style="border:1px solid #ccc;padding:4px 6px;text-align:right">' + arF(o.cash) + '</td><td style="border:1px solid #ccc;padding:4px 6px;text-align:right">' + arF(o.tf) + '</td></tr>'; }).join('') +
+          '</tbody></table>' +
+          (notes.length ? '<details style="margin-top:10px;font-size:.8rem;color:#b45309"><summary>' + notes.length + ' catatan (sheet dilewati)</summary><ul style="margin:6px 0 0 18px">' + notes.map(n => '<li>' + umEsc(n) + '</li>').join('') + '</ul></details>' : '') +
+          '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" data-r="0" class="pb-btn">Batal</button><button type="button" data-r="1" class="pb-btn um-send">✔ Simpan ke Arsip</button></div></div>';
+        ov.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) { ov.remove(); resolve(b.dataset.r === '1'); } });
+        document.body.appendChild(ov);
+      });
+    }
+    document.getElementById('umUpload').addEventListener('click', () => document.getElementById('umUpFile').click());
+    document.getElementById('umUpFile').addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []); e.target.value = '';
+      if (!files.length) return;
+      try {
+        pbToast('⏳ Membaca file…');
+        const { byDate, notes } = await umReadFiles(files);
+        if (!byDate.size) { alert('Tidak ada data Uang Masuk yang bisa dibaca dari file ini.\n\n' + (notes.slice(0, 6).join('\n') || '')); return; }
+        let existing = []; try { existing = await arList('um'); } catch (x) {}
+        if (!(await umUpConfirm(byDate, notes, existing))) { pbToast('Upload dibatalkan'); return; }
+        await umSaveUploaded(byDate);
+        let nf = 0; byDate.forEach(v => nf += v.length);
+        pbToast('✔ ' + byDate.size + ' hari / ' + nf + ' faktur tersimpan ke Arsip');
+        if (document.getElementById('arModal')) arsipOpen('um');
+      } catch (err) { console.error(err); alert('Upload gagal: ' + (err.message || err)); }
+    });
 
     /* ===== SUB TAB "Sudah Dicetak": salinan daftar tagihan yang pernah dicetak (tersimpan otomatis saat tombol Cetak ditekan) ===== */
     async function tgpSave() {
