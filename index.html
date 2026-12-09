@@ -5410,12 +5410,12 @@
   var tabEl = $('tab-piutang'); if (!tabEl) return;
   var LIM = 300, lim = LIM;
   var umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = null;
-  var BK = ['Belum jatuh tempo', 'Lewat 1–29 hari', 'Lewat ≥ 1 bulan'];
+  var BK = ['Belum jatuh tempo', 'Jatuh tempo – 29 hari', 'Lewat ≥ 1 bulan'];
 
   function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
   function cell(n) { return n ? rp(n) : ''; }
   function monLabel(k) { var p = k.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
-  function bucket(l) { return (l == null || l <= 0) ? 0 : (l < 30 ? 1 : 2); }
+  function bucket(l) { return (l == null || l < 0) ? 0 : (l < 30 ? 1 : 2); }
   function dmy(iso) { return (typeof ttIsoToDmy === 'function') ? ttIsoToDmy(iso) : (iso || ''); }
 
   function build() {
@@ -5534,7 +5534,7 @@
     return rows;
   }
 
-  function stTxt(r) { return r.lunas ? 'LUNAS' : (r.bb ? 'BELUM BAYAR' : r.st); }
+  function stTxt(r) { return r.st; }
   function jtCls(r) { var k = (window.tjKelas && !r.lunas) ? window.tjKelas(r.tempo) : { cls: '', tip: '' }; var m = k.cls === 'tj-merah' ? 'r' : (k.cls ? 'y' : ''); return { jt: m ? ' pt-jt-' + m : '', od: m ? ' pt-od-' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' }; }
 
   function render() {
