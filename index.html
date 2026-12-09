@@ -4829,9 +4829,13 @@
         '<tr><td class="sub">TOTAL KESELURUHAN</td><td class="sub r">' + arF(cash + tf) + '</td></tr></tbody></table></div>';
     }
 
-    function arClose() { const m = document.getElementById('arModal'); if (m) m.remove(); document.removeEventListener('keydown', arEsc); }
+    function arClose() {
+      if (window.__arEditing && !confirm('Perubahan arsip belum disimpan. Tutup tanpa menyimpan?')) return;
+      window.__arEditing = false;
+      const m = document.getElementById('arModal'); if (m) m.remove(); document.removeEventListener('keydown', arEsc);
+    }
     function arEsc(e) { if (e.key === 'Escape') arClose(); }
-    async function arsipOpen(type) {
+    async function arsipOpen(type, keepKey) {
       arClose();
       const kind = type === 'tg' ? tgKind : '';
       let list = [];
@@ -4847,7 +4851,8 @@
         '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
         '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
         '<button type="button" class="pb-btn danger" id="arRemove">Hapus arsip ini</button>' +
-        (type === 'um' ? '<button type="button" class="pb-btn" id="arUpload" title="Upload file Excel bulan-bulan lalu">📤 Upload Bulan Lalu</button>' +
+        (type === 'um' ? '<button type="button" class="pb-btn" id="arEdit" title="Koreksi data tanggal ini: no faktur, toko, alamat, nominal, dll">✏️ Edit</button>' +
+          '<button type="button" class="pb-btn" id="arUpload" title="Upload file Excel bulan-bulan lalu">📤 Upload Bulan Lalu</button>' +
           '<span style="display:inline-flex;gap:6px;align-items:center;border-left:1px solid #ddd;padding-left:8px"><select id="arMonSel" style="padding:5px;max-width:260px"></select>' +
           '<button type="button" class="pb-btn danger" id="arRemoveMon" title="Hapus SEMUA arsip pada bulan yang dipilih">🗑 Hapus Bulan</button></span>' : '') +
         '<span id="arInfo" style="color:#666;font-size:.85rem"></span>' +
@@ -4877,6 +4882,7 @@
         sel.innerHTML = h + '</optgroup>';
       };
       fillDates('');
+      if (keepKey && list.some(x => x.key === keepKey)) sel.value = keepKey;
       sel.onchange = show; show();
       document.getElementById('arExcel').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) { pbToast('Belum ada arsip untuk disimpan'); return; }
@@ -4907,6 +4913,87 @@
           const n = await umDelMonth(k);
           pbToast('🗑 Arsip ' + umMonLbl(k) + ' dihapus (' + n + ' hari)');
           arsipOpen(type);
+        };
+        /* ----- EDIT / KOREKSI arsip tanggal terpilih ----- */
+        const AE_CSS = '.ae{color:#000;font-size:.8rem}.ae table{border-collapse:collapse;min-width:1560px;width:100%;table-layout:fixed}.ae th,.ae td{border:1px solid #888;padding:0;background:#fff}' +
+          '.ae th{background:#F8CBAD;padding:4px 3px;position:sticky;top:44px;z-index:2}.ae input,.ae select{width:100%;border:0;padding:4px 5px;font:inherit;background:#fffef2;color:#000;outline:none;border-radius:0}' +
+          '.ae input:focus,.ae select:focus{background:#fff3c4;box-shadow:inset 0 0 0 1px #f59e0b}.ae input.n{text-align:right}.ae td.t{text-align:right;padding:4px 6px;font-weight:700;background:#f4f4f4}' +
+          '.ae td.x{text-align:center}.ae td.x button{border:0;background:transparent;color:#c62828;cursor:pointer;font-size:1rem}.ae .bar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff8e1;border:1px solid #f59e0b;border-radius:6px;padding:6px 10px;margin-bottom:8px}' +
+          '.ae tfoot td{background:#F8CBAD;font-weight:700;padding:4px 6px}';
+        const AE_COLS = [['tab', 'JENIS', 82, 's'], ['sales', 'SALES', 100], ['noFaktur', 'NO FAKTUR', 140], ['toko', 'NAMA TOKO', 170], ['alamat', 'ALAMAT', 150], ['tgl', 'TGL FAKTUR', 88], ['jt', 'JT', 88],
+          ['tagihan', 'TAGIHAN', 100, 'n'], ['mc', 'MINYAK CASH', 100, 'n'], ['mt', 'MINYAK TRF/BG', 100, 'n'], ['rc', 'RUPA2 CASH', 100, 'n'], ['rt', 'RUPA2 TRF/BG', 100, 'n'], ['ket', 'KETERANGAN', 130]];
+        const aeNum = v => parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0;
+        const aeTot = x => aeNum(x.mc) + aeNum(x.mt) + aeNum(x.rc) + aeNum(x.rt);
+        let aeWork = null, aeRec = null;
+        const aeLock = on => ['arSel', 'arMonSel', 'arExcel', 'arPrint', 'arRemove', 'arRemoveMon', 'arUpload', 'arEdit'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on || (id === 'arSel' && !list.length); });
+        const aeRow = (x, i) => '<tr data-r="' + i + '"><td style="text-align:center;padding:4px">' + (i + 1) + '</td>' + AE_COLS.map(c => {
+          if (c[3] === 's') return '<td><select data-i="' + i + '" data-f="tab"><option value="T"' + (x.tab === 'T' ? ' selected' : '') + '>Tempo</option><option value="D"' + (x.tab !== 'T' ? ' selected' : '') + '>Dropping</option></select></td>';
+          return '<td><input class="' + (c[3] || '') + '" data-i="' + i + '" data-f="' + c[0] + '" ' + (c[3] === 'n' ? 'inputmode="numeric" value="' + umEsc(umFmt(x[c[0]])) : 'value="' + umEsc(x[c[0]])) + '"></td>';
+        }).join('') + '<td class="t" data-tot="' + i + '">' + umFmt(aeTot(x)) + '</td><td class="x"><button type="button" data-act="del" data-i="' + i + '" title="Hapus baris ini">✕</button></td></tr>';
+        const aeFoot = () => {
+          const c = aeWork.reduce((a, x) => a + aeNum(x.mc) + aeNum(x.rc), 0), t = aeWork.reduce((a, x) => a + aeNum(x.mt) + aeNum(x.rt), 0);
+          const e = document.getElementById('aeFoot'); if (e) e.innerHTML = 'TOTAL CASH: ' + arF(c) + ' &nbsp;&nbsp;|&nbsp;&nbsp; TOTAL TRANSFER: ' + arF(t) + ' &nbsp;&nbsp;|&nbsp;&nbsp; TOTAL KESELURUHAN: ' + arF(c + t) + ' &nbsp;&nbsp;|&nbsp;&nbsp; ' + aeWork.length + ' faktur';
+        };
+        const aeDraw = () => {
+          body.innerHTML = '<style>' + AE_CSS + '</style><div class="ae"><div class="bar"><b>✏️ Edit arsip ' + arDate(aeRec.rec.date) + '</b>' +
+            '<button type="button" class="pb-btn um-send" data-act="save">💾 Simpan Perubahan</button><button type="button" class="pb-btn" data-act="add">＋ Tambah Baris</button>' +
+            '<button type="button" class="pb-btn" data-act="cancel">Batal Edit</button><span style="color:#92400e;font-size:.78rem">Ubah no faktur / toko / alamat / nominal langsung di tabel, lalu klik Simpan Perubahan.</span></div>' +
+            '<table><colgroup><col style="width:38px">' + AE_COLS.map(c => '<col style="width:' + c[2] + 'px">').join('') + '<col style="width:100px"><col style="width:36px"></colgroup>' +
+            '<thead><tr><th>NO</th>' + AE_COLS.map(c => '<th>' + c[1] + '</th>').join('') + '<th>TOTAL</th><th></th></tr></thead><tbody>' + aeWork.map(aeRow).join('') + '</tbody>' +
+            '<tfoot><tr><td colspan="16" id="aeFoot"></td></tr></tfoot></table></div>';
+          aeFoot();
+        };
+        const aeExit = () => { window.__arEditing = false; aeWork = null; aeRec = null; body.oninput = null; body.onclick = null; body.onchange = null; body.onfocusout = null; aeLock(false); show(); };
+        document.getElementById('arEdit').onclick = () => {
+          const it = list.find(x => x.key === sel.value); if (!it) { pbToast('Pilih tanggal arsip dulu'); return; }
+          aeRec = it; aeWork = it.rec.items.map(x => Object.assign({}, x, { _o: x.noFaktur, _k: x.fk }));
+          window.__arEditing = true; aeLock(true); info.textContent = 'Mode edit'; aeDraw();
+          body.oninput = e => {
+            const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f || !aeWork[i]) return;
+            aeWork[i][f] = (f === 'tagihan' || f === 'mc' || f === 'mt' || f === 'rc' || f === 'rt') ? aeNum(t.value) : t.value;
+            const c = document.querySelector('#arBody [data-tot="' + i + '"]'); if (c) c.textContent = umFmt(aeTot(aeWork[i]));
+            aeFoot();
+          };
+          body.onfocusout = e => { const t = e.target; if (t.matches && t.matches('input.n') && aeWork && aeWork[+t.dataset.i]) t.value = umFmt(aeWork[+t.dataset.i][t.dataset.f]); };
+          body.onclick = async e => {
+            const b = e.target.closest('[data-act]'); if (!b || !aeWork) return;
+            const a = b.dataset.act;
+            if (a === 'cancel') { if (!confirm('Batalkan semua perubahan yang belum disimpan?')) return; aeExit(); }
+            else if (a === 'add') { aeWork.push({ _o: '', _k: '', tab: 'T', sales: aeWork.length ? aeWork[aeWork.length - 1].sales : '', noFaktur: '', toko: '', alamat: '', tgl: '', jt: '', tagihan: 0, mc: 0, mt: 0, rc: 0, rt: 0, ket: '' }); aeDraw(); body.scrollTop = body.scrollHeight; }
+            else if (a === 'del') { const i = +b.dataset.i, x = aeWork[i]; if (!confirm('Hapus baris ' + (i + 1) + (x.noFaktur ? ' (' + x.noFaktur + ' - ' + x.toko + ')' : '') + ' dari arsip ini?')) return; aeWork.splice(i, 1); aeDraw(); }
+            else if (a === 'tab') { /* select ditangani oleh change */ }
+            else if (a === 'save') {
+              const bad = aeWork.findIndex(x => !String(x.noFaktur || '').trim());
+              if (bad >= 0) { alert('Baris ' + (bad + 1) + ': No Faktur wajib diisi (atau hapus barisnya).'); return; }
+              const seen = new Set(), out = [];
+              aeWork.forEach(x => {
+                const nf = String(x.noFaktur).trim(), base = nf.toUpperCase();
+                let fk = (x._o != null && x._o.trim().toUpperCase() === base && x._k) ? x._k : base;   /* no faktur tidak diubah -> kunci lama dipertahankan */
+                if (seen.has(fk)) { let n = 2; while (seen.has(base + '#' + n)) n++; fk = base + '#' + n; }
+                seen.add(fk);
+                const mc = aeNum(x.mc), mt = aeNum(x.mt), rc = aeNum(x.rc), rt = aeNum(x.rt);
+                out.push({ fk: fk, tab: x.tab === 'T' ? 'T' : 'D', sales: String(x.sales || '').trim(), noFaktur: nf, toko: String(x.toko || '').trim(), alamat: String(x.alamat || '').trim(),
+                  tgl: String(x.tgl || '').trim(), jt: String(x.jt || '').trim(), tagihan: aeNum(x.tagihan), jenis: (mc + mt) > 0 ? 'M' : ((rc + rt) > 0 ? 'R' : (x.jenis || 'M')),
+                  mc: mc, mt: mt, rc: rc, rt: rt, ket: String(x.ket || '').trim() });
+              });
+              if (!out.length && !confirm('Semua baris dihapus. Arsip tanggal ' + arDate(aeRec.rec.date) + ' ikut dihapus permanen. Lanjutkan?')) return;
+              try {
+                const db = await arDb();
+                try {
+                  await new Promise((ok, no) => {
+                    const tx = db.transaction(AR_ST, 'readwrite'), st = tx.objectStore(AR_ST);
+                    if (out.length) st.put(Object.assign({}, aeRec.rec, { items: out, saved: Date.now(), edited: Date.now() }), aeRec.key); else st.delete(aeRec.key);
+                    tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+                  });
+                } finally { db.close(); }
+                try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('arsip'); bc.close(); } catch (x) {}
+                pbToast('✔ Arsip ' + arDate(aeRec.rec.date) + ' disimpan (' + out.length + ' faktur)');
+                const k = out.length ? aeRec.key : '';
+                window.__arEditing = false; arsipOpen(type, k);
+              } catch (err) { console.error(err); alert('Gagal menyimpan arsip: ' + (err.message || err)); }
+            }
+          };
+          body.onchange = e => { const t = e.target; if (t.tagName === 'SELECT' && t.dataset.f === 'tab' && aeWork && aeWork[+t.dataset.i]) aeWork[+t.dataset.i].tab = t.value; };
         };
       }
       document.getElementById('arRemove').onclick = async () => {
@@ -4976,7 +5063,14 @@
           if (!r) { notes.push(f.name + ' › sheet "' + nm + '" dilewati (bukan laporan harian / tanggal tidak ditemukan)'); return; }
           if (!r.items.length) { notes.push(f.name + ' › sheet "' + nm + '" (' + r.date + ') tidak ada faktur, dilewati'); return; }
           const cur = byDate.get(r.date) || [];
-          r.items.forEach(x => cur.push(x));
+          r.items.forEach(x => {
+            /* Nomor faktur yang sama di hari yang sama: bila isinya persis sama (mis. file yang sama terpilih dua kali) -> abaikan;
+               bila beda toko/nominal (salah ketik nomor di Excel) -> simpan keduanya, baris berikutnya diberi kunci '#2', '#3' supaya tidak saling menimpa */
+            const same = cur.filter(y => y.noFaktur.toUpperCase() === x.noFaktur.toUpperCase());
+            if (same.some(y => y.toko === x.toko && y.tagihan === x.tagihan && y.mc === x.mc && y.mt === x.mt && y.rc === x.rc && y.rt === x.rt)) return;
+            if (same.length) { x.fk = x.fk + '#' + (same.length + 1); notes.push('⚠ ' + r.date.split('-').reverse().join('/') + ': no faktur ' + x.noFaktur + ' dipakai ' + (same.length + 1) + ' baris berbeda (' + same.map(y => y.toko).concat(x.toko).join(' / ') + ') — semuanya disimpan, cek nomor fakturnya di Excel'); }
+            cur.push(x);
+          });
           byDate.set(r.date, cur);
         });
       }
