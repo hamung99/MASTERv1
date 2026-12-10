@@ -925,7 +925,11 @@
     :root[data-theme="dark"] :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) { --cr-bg:#0d1117; --cr-card:#161b22; --cr-line:#30363d; --cr-text:#e6edf3; --cr-mute:#8b949e;
       --cr-head:#21262d; --cr-blue:#1b3a5e; --cr-blue-h:#224a78; --cr-hover:#1c2330; --cr-pri:#2f6feb; --cr-in:#0d1117; }
     body.cr-on #monthFilter, body.cr-on #dateRng, body.sl-on #monthFilter, body.sl-on #dateRng { display: none !important; }
-    #tab-silang .cr-scroll { height: calc(100vh - 300px); min-height: 280px; }
+    #tab-silang .cr-scroll { height: calc(100vh - 350px); min-height: 240px; }
+    #tab-silang .sl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 9px 14px; border-top: 2px solid var(--cr-line); background: var(--cr-head); font-size: .8rem; font-weight: 700; color: var(--cr-text); min-height: 20px; }
+    #tab-silang .sl-foot b { font-variant-numeric: tabular-nums; }
+    #tab-silang .sl-foot .sl-big { margin-left: auto; color: #1d4ed8; }
+    :root[data-theme="dark"] #tab-silang .sl-foot .sl-big { color: #93c5fd; }
     #tab-silang tr.sl-clk { cursor: pointer; }
     #tab-silang tr.sl-orph td { background: #fff1f1 !important; }
     :root[data-theme="dark"] #tab-silang tr.sl-orph td { background: #2a1414 !important; }
@@ -1428,10 +1432,12 @@
             <section class="cr-card">
               <div class="cr-hd"><h3><i></i>DATA PENJUALAN</h3><span class="cr-cnt" id="slCntJ"></span></div>
               <div class="cr-scroll" id="slSJ"></div>
+              <div class="sl-foot" id="slFootJ"></div>
             </section>
             <section class="cr-card">
               <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><input type="text" id="slQU" class="sl-qu" autocomplete="off" placeholder="🔍 cari di semua Uang Masuk (toko / no faktur)" title="Mencari di SEMUA data Uang Masuk (arsip + aktif), tidak terikat filter di kiri"><label class="sl-chk" title="Tampilkan hanya uang masuk yang no fakturnya tidak ditemukan di Data Penjualan (kemungkinan salah ketik)"><input type="checkbox" id="slOrph"> hanya salah no faktur</label><span class="cr-cnt" id="slCntU"></span></div>
               <div class="cr-scroll" id="slSU"></div>
+              <div class="sl-foot" id="slFootU"></div>
             </section>
           </div>
         </div>
@@ -6009,6 +6015,9 @@
   function renderJ() {
     var box = $('slSJ'), keep = box.scrollTop;
     $('slCntJ').textContent = vJ.length + ' faktur';
+    var sumJ = 0, nHas = 0, sumBelum = 0;
+    vJ.forEach(function (x) { var t = Number(totalFaktur(x.fk, x.lines)) || 0; sumJ += t; if (x.has) nHas++; else sumBelum += t; });
+    $('slFootJ').innerHTML = '<span>TOTAL <b>' + vJ.length + '</b> FAKTUR</span><span>Sudah ada uang masuk: <b>' + nHas + '</b></span><span>Belum ada: <b>' + (vJ.length - nHas) + '</b> · Rp <b>' + fmt(sumBelum) + '</b></span><span class="sl-big">TOTAL FAKTUR: Rp <b>' + fmt(sumJ) + '</b></span>';
     if (!vJ.length) { box.innerHTML = '<div class="cr-empty">Tidak ada data penjualan yang cocok dengan filter.</div>'; return; }
     var h = '<table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Bayar</th><th>TOTAL<br>FAKTUR</th><th>Uang<br>Masuk</th></tr></thead><tbody>';
     vJ.slice(0, limJ).forEach(function (x) {
@@ -6028,6 +6037,9 @@
   function renderU() {
     var box = $('slSU'), keep = box.scrollTop;
     $('slCntU').textContent = vU.length + ' baris';
+    var sC = 0, sT = 0;
+    vU.forEach(function (x) { sC += (Number(x.it.mc) || 0) + (Number(x.it.rc) || 0); sT += (Number(x.it.mt) || 0) + (Number(x.it.rt) || 0); });
+    $('slFootU').innerHTML = '<span>TOTAL <b>' + vU.length + '</b> BARIS</span><span>Cash: Rp <b>' + fmt(sC) + '</b></span><span>Transfer: Rp <b>' + fmt(sT) + '</b></span><span class="sl-big">TOTAL UANG MASUK: Rp <b>' + fmt(sC + sT) + '</b></span>';
     if (!vU.length) { box.innerHTML = '<div class="cr-empty">' + (loaded ? ($('slOrph').checked ? 'Tidak ada uang masuk dengan no faktur yang hilang dari Penjualan.' : ($('slQU').value.trim() ? 'Tidak ada Uang Masuk yang cocok dengan pencarian.' : 'Belum ada uang masuk untuk faktur yang tampil.')) : 'Memuat Uang Masuk…') + '</div>'; return; }
     var h = '<table><thead><tr><th>Tgl</th><th>Tgl Faktur</th><th>No. Faktur</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Cash</th><th>Transfer</th><th></th></tr></thead><tbody>';
     vU.slice(0, limU).forEach(function (x) {
