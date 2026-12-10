@@ -1170,6 +1170,9 @@
     #tab-piutang .pt-ms .cr-scroll { height: auto; max-height: 260px; border: 1px solid var(--cr-line); border-radius: 8px; }
     #tab-piutang .pt-ms table.pt-tbl { width: 100%; }
     #tab-piutang .pt-tbl tr.pt-fr td { background: #fff1f1 !important; }
+    #tab-piutang .pt-tbl tr.pt-clk { cursor: pointer; }
+    #tab-piutang .pt-tbl tr.pt-clk:hover td { background: #fef3c7 !important; }
+    #tab-piutang .pt-ed { display:inline-block; margin-left:6px; padding:1px 7px; border:1px solid #d97706; border-radius:10px; font-size:.68rem; font-weight:700; color:#92400e; background:#fffbeb; white-space:nowrap; }
     :root[data-theme="dark"] #tab-piutang .pt-tbl tr.pt-fr td { background: #2a1414 !important; }
     #tab-piutang .pt-mb { width: min(1100px, 100%); }
     #tab-piutang .pt-mf { padding: 8px 18px 16px; }
@@ -5028,7 +5031,7 @@
       const m = document.getElementById('arModal'); if (m) m.remove(); document.removeEventListener('keydown', arEsc);
     }
     function arEsc(e) { if (e.key === 'Escape') arClose(); }
-    async function arsipOpen(type, keepKey) {
+    async function arsipOpen(type, keepKey, focus) {
       arClose();
       const kind = type === 'tg' ? tgKind : '';
       let list = [];
@@ -5188,6 +5191,34 @@
           };
           body.onchange = e => { const t = e.target; if (t.tagName === 'SELECT' && t.dataset.f === 'tab' && aeWork && aeWork[+t.dataset.i]) aeWork[+t.dataset.i].tab = t.value; };
         };
+        /* Datang dari modal Piutang AR (klik baris Uang Masuk salah faktur): langsung buka arsip tanggalnya, mode edit, kursor di kolom NO FAKTUR baris itu */
+        if (focus && focus.date) {
+          const fi = list.find(x => x.rec.date === focus.date);
+          if (!fi) { pbToast('Arsip Uang Masuk tanggal ' + focus.date + ' tidak ditemukan (baris ini mungkin hanya ada di laporan aktif)'); }
+          else {
+            sel.value = fi.key; show();
+            document.getElementById('arEdit').click();
+            const idx = aeWork ? aeWork.findIndex(x => x._k === focus.fk) : -1;
+            if (idx < 0) pbToast('Baris tidak ketemu di arsip ' + arDate(focus.date) + ' — cari manual di tabel');
+            else {
+              const row = body.querySelector('tr[data-r="' + idx + '"]'), inp = row && row.querySelector('input[data-f="noFaktur"]');
+              if (row) {
+                row.querySelectorAll('td').forEach(td => { td.style.background = '#fde68a'; });
+                if (inp) { inp.style.background = '#fde68a'; inp.style.fontWeight = '700'; }
+                row.scrollIntoView({ block: 'center' });
+                if (inp) { inp.focus(); inp.select(); }
+                const bar = body.querySelector('.ae .bar');
+                if (bar && focus.sug && inp) {
+                  const b = document.createElement('button'); b.type = 'button'; b.className = 'pb-btn';
+                  b.textContent = '✔ Pakai saran: ' + focus.sug;
+                  b.onclick = () => { inp.value = focus.sug; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); };
+                  bar.appendChild(b);
+                }
+                pbToast('✏️ Baris ditandai kuning — betulkan No. Faktur lalu klik 💾 Simpan Perubahan');
+              }
+            }
+          }
+        }
       }
       document.getElementById('arRemove').onclick = async () => {
         const it = list.find(x => x.key === sel.value); if (!it) return;
@@ -5940,7 +5971,7 @@
       var amt = (Number(it.mc) || 0) + (Number(it.mt) || 0) + (Number(it.rc) || 0) + (Number(it.rt) || 0);
       /* Pencocokan tidak hanya no faktur: bila nama toko DAN alamat di Uang Masuk sama sekali beda dengan customer faktur -> dianggap salah ketik no faktur, tidak dihitung */
       var l0 = byFk.get(it.fk), f0 = l0 && l0[0], bad = !!f0 && custScore({ cust: f0.Customer, alamat: f0.Alamat }, it) === 0;
-      o.rows.push({ tgl: x.date, bayar: amt, toko: it.toko || '', alamat: it.alamat || '', no: it.noFaktur || it.fk, tglFk: it.tgl || '', ket: it.ket || '', sales: it.sales || '', foreign: bad });
+      o.rows.push({ fk: it.fk, tgl: x.date, bayar: amt, toko: it.toko || '', alamat: it.alamat || '', no: it.noFaktur || it.fk, tglFk: it.tgl || '', ket: it.ket || '', sales: it.sales || '', foreign: bad });
       if (bad) return;
       o.n++;
       o.paid += amt;
@@ -6332,9 +6363,10 @@
     var ur = (sc.umRows || []).slice().sort(function (a, b) { return String(a.tgl).localeCompare(String(b.tgl)); });
     h += '<div class="pt-ms"><h4>DATA UANG MASUK DENGAN NO FAKTUR INI (' + ur.length + ')</h4>' + (ur.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Nominal</th><th>Pencocokan</th></tr></thead><tbody>' +
       ur.map(function (q) {
-        return '<tr' + (q.foreign ? ' class="pt-fr"' : '') + '><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + pe(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + rp(q.bayar) + '</td>' +
-          '<td class="c">' + (q.foreign ? '<b style="color:#b91c1c">✗ Toko beda — diabaikan</b>' : '<span style="color:#15803d">✓ Cocok</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></div><div style="font-size:.72rem;color:var(--cr-mute);margin-top:6px">Baris dianggap salah faktur bila nama toko DAN alamat di Uang Masuk sama sekali berbeda dari customer faktur. Baris seperti ini tidak dihitung sebagai pembayaran faktur ini.</div>'
+        var sg = q.foreign ? sugFk(r, q) : null;
+        return '<tr class="pt-clk' + (q.foreign ? ' pt-fr' : '') + '" data-umfk="' + pe(q.fk) + '" data-umdate="' + pe(String(q.tgl).slice(0, 10)) + '" data-umsug="' + pe(sg ? sg.no : '') + '" title="Klik untuk membetulkan No. Faktur baris ini di Uang Masuk (Arsip)"><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + pe(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + rp(q.bayar) + '</td>' +
+          '<td class="c">' + (q.foreign ? '<b style="color:#b91c1c">✗ Toko beda — diabaikan</b>' : '<span style="color:#15803d">✓ Cocok</span>') + ' <span class="pt-ed">✏️ Edit</span></td></tr>';
+      }).join('') + '</tbody></table></div><div style="font-size:.72rem;color:var(--cr-mute);margin-top:6px">Baris dianggap salah faktur bila nama toko DAN alamat di Uang Masuk sama sekali berbeda dari customer faktur. Baris seperti ini tidak dihitung sebagai pembayaran faktur ini. <b>Klik barisnya</b> untuk langsung membuka layar edit No. Faktur di Uang Masuk.</div>'
       : '<div class="cr-empty" style="padding:14px">Tidak ada baris Uang Masuk dengan no faktur ini.</div>') + '</div>';
     /* kandidat: Uang Masuk atas nama customer yang sama tetapi no fakturnya lain / tidak ada di penjualan */
     var cd = umCandidates(r);
@@ -6397,6 +6429,8 @@
   }
   $('ptLm').addEventListener('click', function () { lmReady.then(lmList); });
   $('ptMb').addEventListener('click', function (e) {
+    var um = e.target.closest('tr[data-umfk]');
+    if (um) { closeDetail(); arsipOpen('um', null, { fk: um.getAttribute('data-umfk'), date: um.getAttribute('data-umdate'), sug: um.getAttribute('data-umsug') }); return; }
     var c = e.target.closest('[data-lmc]'); if (c) { var ta = $('ptLmCat'); if (ta) { ta.value = c.getAttribute('data-lmc'); ta.focus(); } return; }
     var o = e.target.closest('#ptLmOk'); if (o) { lmMark(o.getAttribute('data-fk')); return; }
     var u = e.target.closest('[data-lmu]'); if (u) lmUndo(u.getAttribute('data-lmu'));
