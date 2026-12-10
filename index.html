@@ -5393,10 +5393,17 @@
         const { byDate, notes } = await umReadFiles(files);
         if (!byDate.size) { alert('Tidak ada data Uang Masuk yang bisa dibaca dari file ini.\n\n' + (notes.slice(0, 6).join('\n') || '')); return; }
         let existing = []; try { existing = await arList('um'); } catch (x) {}
+        /* HANYA TANGGAL BARU: tanggal yang sudah ada di Arsip (atau sedang aktif di laporan hari ini) dilewati, supaya perbaikan yang sudah dibuat tidak tertimpa */
+        const have = new Set(existing.map(x => x.rec.date));
+        try { if (umItems.length && umMeta.date) have.add(umMeta.date); } catch (x) {}
+        const skipped = [];
+        Array.from(byDate.keys()).forEach(d => { if (have.has(d)) { skipped.push(d); byDate.delete(d); } });
+        skipped.sort().forEach(d => notes.push('Tanggal ' + arDate(d) + ' dilewati: sudah ada di aplikasi'));
+        if (!byDate.size) { alert('Tidak ada tanggal baru di file ini.\n\nSemua tanggal (' + skipped.length + ' hari) sudah ada di aplikasi, jadi tidak ada yang diupload.\nIni mencegah perbaikan yang sudah Anda buat tertimpa.'); return; }
         if (!(await umUpConfirm(byDate, notes, existing))) { pbToast('Upload dibatalkan'); return; }
         await umSaveUploaded(byDate);
         let nf = 0; byDate.forEach(v => nf += v.length);
-        pbToast('✔ ' + byDate.size + ' hari / ' + nf + ' faktur tersimpan ke Arsip');
+        pbToast('✔ ' + byDate.size + ' hari / ' + nf + ' faktur tersimpan ke Arsip' + (skipped.length ? ' · ' + skipped.length + ' tanggal lama dilewati' : ''));
         if (document.getElementById('arModal')) arsipOpen('um');
       } catch (err) { console.error(err); alert('Upload gagal: ' + (err.message || err)); }
     });
@@ -5963,12 +5970,13 @@
     }
     return 0;
   }
-  function cekData(total, u, lunas) {
+  function cekData(total, u, lunas, retur) {
     var tol = 1, pr = [];
+    var rOk = function (d) { return retur > 0 && Math.abs(Math.abs(d) - retur) <= tol; };   /* selisih = nilai retur -> wajar, ke arah mana pun */
     if (!u) return lunas ? { t: 'Ada Perbedaan', d: 'Status LUNAS, tetapi faktur ini tidak ditemukan di Uang Masuk' } : { t: 'Belum ada di Uang Masuk', d: '' };
-    if (u.tag > total + tol) pr.push('Tagihan di Uang Masuk Rp ' + rp(u.tag) + ' lebih besar dari total faktur Penjualan Rp ' + rp(total));
-    if (lunas && Math.abs(u.paid - total) > tol) pr.push('Status LUNAS, tetapi total bayar di Uang Masuk Rp ' + rp(u.paid) + ' berbeda dari total faktur Penjualan Rp ' + rp(total) + ' (selisih Rp ' + rp(Math.abs(total - u.paid)) + ')');
-    else if (!lunas && u.paid > total + tol) pr.push('Bayar di Uang Masuk Rp ' + rp(u.paid) + ' melebihi total faktur Penjualan Rp ' + rp(total));
+    if (u.tag > total + tol && !rOk(u.tag - total)) pr.push('Tagihan di Uang Masuk Rp ' + rp(u.tag) + ' lebih besar dari total faktur Penjualan Rp ' + rp(total));
+    if (lunas && Math.abs(u.paid - total) > tol && !rOk(u.paid - total)) pr.push('Status LUNAS, tetapi total bayar di Uang Masuk Rp ' + rp(u.paid) + ' berbeda dari total faktur Penjualan Rp ' + rp(total) + ' (selisih Rp ' + rp(Math.abs(total - u.paid)) + ')');
+    else if (!lunas && u.paid > total + tol && !rOk(u.paid - total)) pr.push('Bayar di Uang Masuk Rp ' + rp(u.paid) + ' melebihi total faktur Penjualan Rp ' + rp(total));
     return pr.length ? { t: 'Ada Perbedaan', d: pr.join('; ') } : { t: 'Data Cocok', d: '' };
   }
 
@@ -6029,7 +6037,7 @@
       var lunas = !(sisa > 0);
       var retur = returAmt(ket, f.Ket, u && u.ket);
       if (retur >= total) retur = 0;
-      var ck = cekData(total - retur, u, lunas);
+      var ck = cekData(total, u, lunas, retur);
       var hasM = false, hasR = false;
       lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
       var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
@@ -6167,7 +6175,8 @@
       a.push({ k: 'OVER', d: 'Total bayar Rp ' + rp(r.paid) + ' lebih besar dari tagihan Rp ' + rp(r.awal) + ' (lebih Rp ' + rp(r.paid - r.awal) + ')' });
     if (!hasDiff && r.lunas && r.paid < r.awal - tol)
       a.push({ k: 'LUNASKRG', d: 'Status LUNAS, tetapi total bayar Rp ' + rp(r.paid) + ' kurang dari tagihan Rp ' + rp(r.awal) + ' (selisih Rp ' + rp(r.awal - r.paid) + ')' });
-    if (Math.abs((r.awal || 0) - ((r.tot || 0) - (r.retur || 0))) > tol)
+    var dTag = Math.abs((r.awal || 0) - (r.tot || 0));
+    if (dTag > tol && !(r.retur > 0 && Math.abs(dTag - r.retur) <= tol))
       a.push({ k: 'TAGBEDA', d: 'Tagihan awal Rp ' + rp(r.awal) + ' berbeda dari total faktur Penjualan Rp ' + rp(r.tot) });
     if (r.paid > tol && !r.p1)
       a.push({ k: 'NODETAIL', d: 'Ada pembayaran Rp ' + rp(r.paid) + ' tetapi rincian tanggal / nominal bayar tidak ditemukan' });
