@@ -1398,7 +1398,7 @@
               <select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select>
             </label>
             <label class="cr-f">STATUS
-              <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option><option value="ANOMALI">⚠ Anomali</option></select>
+              <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BBTITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option><option value="ANOMALI">⚠ Anomali</option></select>
             </label>
             <label class="cr-f">UMUR
               <select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">Lewat ≥ 1 bulan</option></select>
@@ -6040,7 +6040,7 @@
       if (sl && r.sales.toUpperCase() !== sl) return false;
       if (monSel.size && !monSel.has(r.mk)) return false;
       if (kt && r.kat !== kt) return false;
-      if (st === 'ANOMALI') { if (!anomOf(r).length) return false; } else if (st && stTxt(r) !== st) return false;
+      if (st === 'ANOMALI') { if (!anomOf(r).length) return false; } else if (st === 'BBTITIP') { if (r.st !== 'BELUM BAYAR' && r.st !== 'TITIP') return false; } else if (st && stTxt(r) !== st) return false;
       if (ag === '0' && r.b !== 0) return false;
       if (ag === '1' && r.b === 0) return false;
       if (ag === '2' && r.b !== 2) return false;
@@ -6064,7 +6064,7 @@
       BK.map(function (n, i) { return '<span><i class="pt-dot" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') +
       '<span class="cr-leg">per ' + ds + '</span>';
     var stv = $('ptSt').value;
-    $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS', 'ANOMALI': ' — ANOMALI' }[stv] || '');
+    $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BBTITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS', 'ANOMALI': ' — ANOMALI' }[stv] || '');
     $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
     $('ptCnt').textContent = rows.length + ' faktur' + (rows.some(function (r) { return r.lunas; }) ? ' (termasuk lunas)' : '');
     renderAnom(rows);
