@@ -5878,6 +5878,15 @@
   var lmReady = lmLoad();
   try { var _lmBc = new BroadcastChannel(BC_NAME); _lmBc.onmessage = function (e) { if (e.data === 'lunasmanual') lmLoad().then(function () { if (tabEl.classList.contains('active')) { compute(); fillSelects(); render(); } }); }; } catch (e) {}
 
+  /* Ket dianggap LUNAS bila persis "LUNAS" atau berakhiran "- LUNAS" (mis. "BG MASUK REK 28/10/26 - LUNAS").
+     Ket yang mengandung BELUM / BLM / TIDAK / KURANG / SEBAGIAN tidak pernah dianggap lunas. */
+  function ketLunas(k) {
+    var u = String(k || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!u) return false;
+    if (/\b(BELUM|BLM|BLOM|TIDAK|TDK|KURANG|SEBAGIAN|SBG)\b/.test(u)) return false;
+    return u === 'LUNAS' || /[-–—]\s*LUNAS$/.test(u);
+  }
+
   function build() {
     if (byFk && byFkSrc === allData && byFkLen === allData.length) return;
     byFk = new Map();
@@ -5932,7 +5941,7 @@
       o.paid += amt;
       if (amt > 0) o.pays.push({ tgl: x.date, bayar: amt });
       o.tag = Math.max(o.tag, Number(it.tagihan) || 0);
-      if (String(it.ket || '').trim().toUpperCase() === 'LUNAS') o.lunas = true;
+      if (ketLunas(it.ket)) o.lunas = true;
       if (it.ket) o.ket = String(it.ket);
     });
     var tt = new Map();
@@ -6266,6 +6275,11 @@
       cmp.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="r">' + q[1] + '</td><td class="r">' + q[2] + '</td><td>' + pe(q[3]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     $('ptMb').innerHTML = h; $('ptMd').classList.add('on'); $('ptMb').scrollTop = 0;
   }
+  /* tanggal lunas = tanggal pembayaran terakhir faktur ini (bila tidak ada tanggal bayar, kosong -> dipakai tanggal ditandai) */
+  function lmLastPay(r) {
+    var t = ''; (r.pays || []).forEach(function (q) { var d = String(q.tgl || '').slice(0, 10); if (d > t) t = d; });
+    return t;
+  }
   async function lmMark(fk) {
     var r = null; for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) { r = recs[i]; break; }
     var ta = $('ptLmCat'), cat = ta ? ta.value.trim() : '';
@@ -6276,7 +6290,7 @@
     await lmReady;
     var old = lmItems;
     lmItems = lmItems.filter(function (x) { return x.fk !== fk; });
-    lmItems.push({ fk: fk, no: r.no, tgl: r.tgl, cust: r.cust, kd: r.kd, alamat: r.alamat, sales: r.sales, awal: r.awal, paid: r.paid, sisa: r.sisa, catatan: cat, at: new Date().toISOString() });
+    lmItems.push({ fk: fk, no: r.no, tgl: r.tgl, cust: r.cust, kd: r.kd, alamat: r.alamat, sales: r.sales, awal: r.awal, paid: r.paid, sisa: r.sisa, catatan: cat, lunasTgl: lmLastPay(r), at: new Date().toISOString() });
     lmApply();
     if (!(await lmSave())) { lmItems = old; lmApply(); if (btn) btn.disabled = false; return; }
     closeDetail(); compute(); fillSelects(); render();
@@ -6295,10 +6309,10 @@
     var tot = rows.reduce(function (a, x) { return a + (Number(x.sisa) || 0); }, 0);
     var h = '<div class="pt-mh"><h3>Lunas Manual — ' + rows.length + ' faktur · Rp ' + rp(tot) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
     h += '<div class="pt-ms pt-mf"><p style="margin:0 0 10px;font-size:.78rem;color:var(--cr-mute)">Faktur di sini dianggap lunas dan tidak dihitung di Piutang AR. Klik <b>Batalkan</b> untuk mengembalikannya.</p>' + (rows.length ?
-      '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Sisa Dilunasi</th><th>Catatan</th><th>Tgl Ditandai</th><th></th></tr></thead><tbody>' +
+      '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Sisa Dilunasi</th><th>Catatan</th><th>Tgl Lunas</th><th>Tgl Ditandai</th><th></th></tr></thead><tbody>' +
       rows.map(function (x) {
         var d = x.at ? new Date(x.at) : null, ds = d && !isNaN(d) ? String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() : '';
-        return '<tr><td class="c">' + pe(x.tgl) + '</td><td class="c">' + pe(x.no) + '</td><td>' + pe(x.cust) + '</td><td>' + pe(x.sales) + '</td><td class="r">' + rp(x.sisa) + '</td><td style="white-space:normal;min-width:220px">' + pe(x.catatan) + '</td><td class="c">' + ds + '</td><td class="c"><button type="button" class="pt-lmx" data-lmu="' + pe(x.fk) + '">↩ Batalkan</button></td></tr>';
+        return '<tr><td class="c">' + pe(x.tgl) + '</td><td class="c">' + pe(x.no) + '</td><td>' + pe(x.cust) + '</td><td>' + pe(x.sales) + '</td><td class="r">' + rp(x.sisa) + '</td><td style="white-space:normal;min-width:220px">' + pe(x.catatan) + '</td><td class="c"><b>' + (x.lunasTgl ? pe(dmy(x.lunasTgl)) : ds) + '</b></td><td class="c">' + ds + '</td><td class="c"><button type="button" class="pt-lmx" data-lmu="' + pe(x.fk) + '">↩ Batalkan</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="cr-empty" style="padding:24px">Belum ada faktur yang ditandai lunas manual.</div>') + '</div>';
     $('ptMb').innerHTML = h; $('ptMd').classList.add('on'); $('ptMb').scrollTop = 0;
   }
@@ -6340,9 +6354,9 @@
       XLSX.utils.book_append_sheet(wb, wa, 'Anomali');
     }
     if (lmItems.length) {
-      var C = [['Tgl Faktur', 'Sales', 'No. Faktur', 'Customer', 'Kd Customer', 'Tagihan Awal', 'Total Bayar', 'Sisa Dilunasi', 'Catatan', 'Tgl Ditandai']];
-      lmItems.forEach(function (x) { C.push([x.tgl, x.sales, x.no, x.cust, x.kd, x.awal, x.paid, x.sisa, x.catatan, x.at ? String(x.at).slice(0, 10) : '']); });
-      var wl = XLSX.utils.aoa_to_sheet(C); wl['!cols'] = [11, 14, 18, 30, 14, 14, 14, 14, 50, 12].map(function (w) { return { wch: w }; });
+      var C = [['Tgl Faktur', 'Sales', 'No. Faktur', 'Customer', 'Kd Customer', 'Tagihan Awal', 'Total Bayar', 'Sisa Dilunasi', 'Catatan', 'Tgl Lunas', 'Tgl Ditandai']];
+      lmItems.forEach(function (x) { C.push([x.tgl, x.sales, x.no, x.cust, x.kd, x.awal, x.paid, x.sisa, x.catatan, x.lunasTgl ? dmy(x.lunasTgl) : '', x.at ? String(x.at).slice(0, 10) : '']); });
+      var wl = XLSX.utils.aoa_to_sheet(C); wl['!cols'] = [11, 14, 18, 30, 14, 14, 14, 14, 50, 12, 12].map(function (w) { return { wch: w }; });
       XLSX.utils.book_append_sheet(wb, wl, 'Lunas Manual');
     }
     var d = new Date();
