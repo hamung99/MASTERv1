@@ -6187,8 +6187,10 @@
         q.orphan = !f0;
         q.foreign = !!f0 && custScore({ cust: f0.Customer, alamat: f0.Alamat }, q.it) === 0;
         var nom = q.why.some(function (w) { return w.indexOf('Nominal sama') === 0; });
-        var mirip = q.why.some(function (w) { return w.indexOf('mirip') >= 0; });
-        return (q.orphan || q.foreign) && (nom || mirip);
+        if (!(q.orphan || q.foreign) || !nom) return false;
+        var fkIso = isoOfTgl(r.tgl);   /* pembayaran tidak mungkin lebih awal dari tgl faktur */
+        if (fkIso && String(q.x.date).slice(0, 10) < fkIso) return false;
+        return true;
       });
       if (c.length) out.push({ r: r, c: c[0], n: c.length });
     });
