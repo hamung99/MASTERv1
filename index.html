@@ -5974,6 +5974,7 @@
     var out = [];
     byFk.forEach(function (lines, fk) {
       var f = lines[0];
+      if (batalMap[fk]) return;   /* faktur batal tidak diikutkan */
       if (mon && monthKey(f.Tanggal) !== mon) return;
       if (sales && sKey(f) !== sales) return;
       if (pay && String(f.Pembayaran || '').trim().toUpperCase() !== pay) return;
