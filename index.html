@@ -931,6 +931,8 @@
     :root[data-theme="dark"] #tab-silang tr.sl-orph td { background: #2a1414 !important; }
     #tab-silang .sl-ed { display:inline-block; padding:1px 7px; border:1px solid #d97706; border-radius:10px; font-size:.68rem; font-weight:700; color:#92400e; background:#fffbeb; }
     #tab-silang .sl-chk { display:inline-flex; align-items:center; gap:5px; font-size:.74rem; color:var(--cr-mute); white-space:nowrap; cursor:pointer; }
+    #tab-silang .sl-qu { height: 28px; min-width: 190px; flex: 1 1 190px; max-width: 300px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text); padding: 0 8px; font-size: .78rem; }
+    #tab-silang .sl-qu:focus { border-color: var(--cr-pri); outline: none; }
     #tab-silang .sl-ok { color:#15803d; font-weight:700; } #tab-silang .sl-no { color:var(--cr-mute); }
     /* dropdown multi-pilih (centang) untuk Bulan Faktur di tab Piutang */
     #tab-piutang .ms-wrap { position: relative; }
@@ -1427,7 +1429,7 @@
               <div class="cr-scroll" id="slSJ"></div>
             </section>
             <section class="cr-card">
-              <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><label class="sl-chk" title="Tampilkan hanya uang masuk yang no fakturnya tidak ditemukan di Data Penjualan (kemungkinan salah ketik)"><input type="checkbox" id="slOrph"> hanya salah no faktur</label><span class="cr-cnt" id="slCntU"></span></div>
+              <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><input type="text" id="slQU" class="sl-qu" autocomplete="off" placeholder="🔍 cari di semua Uang Masuk (toko / no faktur)" title="Mencari di SEMUA data Uang Masuk (arsip + aktif), tidak terikat filter di kiri"><label class="sl-chk" title="Tampilkan hanya uang masuk yang no fakturnya tidak ditemukan di Data Penjualan (kemungkinan salah ketik)"><input type="checkbox" id="slOrph"> hanya salah no faktur</label><span class="cr-cnt" id="slCntU"></span></div>
               <div class="cr-scroll" id="slSU"></div>
             </section>
           </div>
@@ -5986,7 +5988,10 @@
     });
     out.sort(function (a, b) { return a.dk < b.dk ? 1 : a.dk > b.dk ? -1 : a.fk < b.fk ? 1 : -1; });
     vJ = out;
-    if (orph) {
+    var uq = toks($('slQU').value.trim());
+    if (uq.length) {   /* cari bebas di SEMUA Uang Masuk, tidak terikat filter kiri */
+      vU = umAll.filter(function (x) { var it = x.it; return hit((String(it.toko || '') + ' ' + String(it.alamat || '') + ' ' + String(it.noFaktur || '') + ' ' + it.fk).toLowerCase(), uq); });
+    } else if (orph) {
       vU = umAll.filter(function (x) {
         var it = x.it; if (byFk.has(it.fk)) return false;
         if (sales && String(it.sales || '').trim().toUpperCase() !== sales) return false;
@@ -6022,7 +6027,7 @@
   function renderU() {
     var box = $('slSU'), keep = box.scrollTop;
     $('slCntU').textContent = vU.length + ' baris';
-    if (!vU.length) { box.innerHTML = '<div class="cr-empty">' + (loaded ? ($('slOrph').checked ? 'Tidak ada uang masuk dengan no faktur yang hilang dari Penjualan.' : 'Belum ada uang masuk untuk faktur yang tampil.') : 'Memuat Uang Masuk…') + '</div>'; return; }
+    if (!vU.length) { box.innerHTML = '<div class="cr-empty">' + (loaded ? ($('slOrph').checked ? 'Tidak ada uang masuk dengan no faktur yang hilang dari Penjualan.' : ($('slQU').value.trim() ? 'Tidak ada Uang Masuk yang cocok dengan pencarian.' : 'Belum ada uang masuk untuk faktur yang tampil.')) : 'Memuat Uang Masuk…') + '</div>'; return; }
     var h = '<table><thead><tr><th>Tgl</th><th>Tgl Faktur</th><th>No. Faktur</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Cash</th><th>Transfer</th><th></th></tr></thead><tbody>';
     vU.slice(0, limU).forEach(function (x) {
       var it = x.it, c = (Number(it.mc) || 0) + (Number(it.rc) || 0), tr = (Number(it.mt) || 0) + (Number(it.rt) || 0), orp = !byFk.has(it.fk);
@@ -6038,11 +6043,12 @@
     renderJ(); renderU();
   }
   function refresh() { compute(); render(); }
-  function reset() { ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).value = ''; }); $('slQ').value = ''; $('slOrph').checked = false; refresh(); }
+  function reset() { ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).value = ''; }); $('slQ').value = ''; $('slQU').value = ''; $('slOrph').checked = false; refresh(); }
 
   ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).addEventListener('change', refresh); });
   $('slOrph').addEventListener('change', refresh);
   $('slQ').addEventListener('input', refresh);
+  $('slQU').addEventListener('input', refresh);
   $('slReset').addEventListener('click', reset);
   tabEl.addEventListener('click', function (e) {
     var mo = e.target.closest('.cr-more');
