@@ -919,12 +919,19 @@
   </style>
   <style>
     /* ===== TAB CARI ===== */
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) { background: transparent; border: 0; overflow: visible;
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) { background: transparent; border: 0; overflow: visible;
       --cr-bg:#eef2f7; --cr-card:#fff; --cr-line:#d9e0ea; --cr-text:#1f2937; --cr-mute:#6b7280;
       --cr-head:#e3e9f1; --cr-blue:#dbe7ff; --cr-blue-h:#cddefc; --cr-hover:#f3f7fd; --cr-pri:#2563eb; --cr-in:#fff; }
-    :root[data-theme="dark"] :is(#tab-cari,#tab-piutang,#tab-cekcash) { --cr-bg:#0d1117; --cr-card:#161b22; --cr-line:#30363d; --cr-text:#e6edf3; --cr-mute:#8b949e;
+    :root[data-theme="dark"] :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) { --cr-bg:#0d1117; --cr-card:#161b22; --cr-line:#30363d; --cr-text:#e6edf3; --cr-mute:#8b949e;
       --cr-head:#21262d; --cr-blue:#1b3a5e; --cr-blue-h:#224a78; --cr-hover:#1c2330; --cr-pri:#2f6feb; --cr-in:#0d1117; }
-    body.cr-on #monthFilter, body.cr-on #dateRng { display: none !important; }
+    body.cr-on #monthFilter, body.cr-on #dateRng, body.sl-on #monthFilter, body.sl-on #dateRng { display: none !important; }
+    #tab-silang .cr-scroll { height: calc(100vh - 300px); min-height: 280px; }
+    #tab-silang tr.sl-clk { cursor: pointer; }
+    #tab-silang tr.sl-orph td { background: #fff1f1 !important; }
+    :root[data-theme="dark"] #tab-silang tr.sl-orph td { background: #2a1414 !important; }
+    #tab-silang .sl-ed { display:inline-block; padding:1px 7px; border:1px solid #d97706; border-radius:10px; font-size:.68rem; font-weight:700; color:#92400e; background:#fffbeb; }
+    #tab-silang .sl-chk { display:inline-flex; align-items:center; gap:5px; font-size:.74rem; color:var(--cr-mute); white-space:nowrap; cursor:pointer; }
+    #tab-silang .sl-ok { color:#15803d; font-weight:700; } #tab-silang .sl-no { color:var(--cr-mute); }
     /* dropdown multi-pilih (centang) untuk Bulan Faktur di tab Piutang */
     #tab-piutang .ms-wrap { position: relative; }
     #tab-piutang .ms-btn { height: 34px; min-width: 170px; max-width: 260px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -939,80 +946,80 @@
     #tab-piutang .ms-pn label:hover { background: var(--cr-hover); }
     #tab-piutang .ms-pn input { width: 15px; height: 15px; margin: 0; accent-color: var(--cr-pri); cursor: pointer; }
     #tab-piutang .ms-pn .ms-all { font-weight: 700; border-bottom: 1px solid var(--cr-line); border-radius: 6px 6px 0 0; margin-bottom: 3px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-wrap { background: var(--cr-bg); color: var(--cr-text); padding: 10px 12px 12px; border-radius: 8px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f { display: flex; flex-direction: column; gap: 3px; font-size: .66rem; color: var(--cr-mute); letter-spacing: .03em; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-grow { flex: 1 1 320px; min-width: 200px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-inwrap { position: relative; display: block; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f { min-width: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f input, :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f select {
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-wrap { background: var(--cr-bg); color: var(--cr-text); padding: 10px 12px 12px; border-radius: 8px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f { display: flex; flex-direction: column; gap: 3px; font-size: .66rem; color: var(--cr-mute); letter-spacing: .03em; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-grow { flex: 1 1 320px; min-width: 200px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-inwrap { position: relative; display: block; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f { min-width: 0; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f input, :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f select {
       height: 34px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
       font: inherit; font-size: .86rem; padding: 0 10px; outline: none; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; border-color: var(--cr-pri); box-shadow: 0 0 0 1px var(--cr-pri) inset; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f select { min-width: 150px; cursor: pointer; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f input:focus, :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f select:focus { border-color: var(--cr-pri); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) #crQx { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none;
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; border-color: var(--cr-pri); box-shadow: 0 0 0 1px var(--cr-pri) inset; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f select { min-width: 150px; cursor: pointer; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f input:focus, :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-f select:focus { border-color: var(--cr-pri); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) #crQx { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none;
       color: var(--cr-mute); font-size: .95rem; cursor: pointer; padding: 2px 5px; display: none; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-btn { height: 34px; padding: 0 16px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card);
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-btn { height: 34px; padding: 0 16px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card);
       color: var(--cr-mute); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-btn:hover { background: var(--cr-hover); color: var(--cr-text); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-btn.cr-pri { background: var(--cr-pri); border-color: var(--cr-pri); color: #fff; padding: 0 20px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-btn.cr-pri:hover { filter: brightness(1.08); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-info { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 2px 10px; padding-top: 9px;
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-btn:hover { background: var(--cr-hover); color: var(--cr-text); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-btn.cr-pri { background: var(--cr-pri); border-color: var(--cr-pri); color: #fff; padding: 0 20px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-btn.cr-pri:hover { filter: brightness(1.08); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-info { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 2px 10px; padding-top: 9px;
       border-top: 1px solid var(--cr-line); font-size: .78rem; color: var(--cr-mute); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-info b { font-weight: 600; color: var(--cr-text); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-leg { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--cr-line); vertical-align: -2px; margin-right: 5px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-sw.p { background: var(--cr-blue); border-color: #93b4f5; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-sw.u { background: var(--cr-card); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-card { background: var(--cr-card); border: 1px solid var(--cr-line); border-radius: 10px; overflow: hidden; min-width: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .92rem; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd h3 i { display: inline-block; width: 4px; height: 17px; border-radius: 2px; background: var(--cr-pri); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd h3 i.g { background: #16a34a; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd select { height: 28px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-info b { font-weight: 600; color: var(--cr-text); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-leg { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--cr-line); vertical-align: -2px; margin-right: 5px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-sw.p { background: var(--cr-blue); border-color: #93b4f5; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-sw.u { background: var(--cr-card); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-card { background: var(--cr-card); border: 1px solid var(--cr-line); border-radius: 10px; overflow: hidden; min-width: 0; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .92rem; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd h3 i { display: inline-block; width: 4px; height: 17px; border-radius: 2px; background: var(--cr-pri); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd h3 i.g { background: #16a34a; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd select { height: 28px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
       font: inherit; font-size: .8rem; padding: 0 8px; cursor: pointer; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-cnt { font-size: .78rem; color: var(--cr-mute); white-space: nowrap; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-scroll { overflow: auto; height: calc(100vh - 255px); min-height: 300px; border-top: 1px solid var(--cr-line); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) table { width: 100%; border-collapse: collapse; font-size: .8rem; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) thead { position: sticky; top: 0; z-index: 3; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) th { background: var(--cr-head); color: var(--cr-text); font-weight: 700; padding: 10px 12px; white-space: nowrap;
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-cnt { font-size: .78rem; color: var(--cr-mute); white-space: nowrap; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-scroll { overflow: auto; height: calc(100vh - 255px); min-height: 300px; border-top: 1px solid var(--cr-line); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) thead { position: sticky; top: 0; z-index: 3; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) th { background: var(--cr-head); color: var(--cr-text); font-weight: 700; padding: 10px 12px; white-space: nowrap;
       border-right: 1px solid var(--cr-line); border-bottom: 1px solid var(--cr-line); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) td { padding: 9px 12px; white-space: nowrap; border-bottom: 1px solid var(--cr-line); border-right: 1px solid var(--cr-line);
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) td { padding: 9px 12px; white-space: nowrap; border-bottom: 1px solid var(--cr-line); border-right: 1px solid var(--cr-line);
       vertical-align: middle; color: var(--cr-text); background: var(--cr-card); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) td:last-child, :is(#tab-cari,#tab-piutang,#tab-cekcash) th:last-child { border-right: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) tr:hover td { background: var(--cr-hover); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) tr.cr-paid td { background: var(--cr-blue); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) tr.cr-paid:hover td { background: var(--cr-blue-h); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) tr.cr-batal td { opacity: .55; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) td.c { text-align: center; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) td.r { text-align: right; font-variant-numeric: tabular-nums; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-fk { display: inline-flex; align-items: center; gap: 8px; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-tg { width: 20px; height: 18px; line-height: 1; border: 1px solid #93b4f5; border-radius: 4px; background: #eaf2ff;
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) td:last-child, :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) th:last-child { border-right: 0; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) tr:hover td { background: var(--cr-hover); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) tr.cr-paid td { background: var(--cr-blue); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) tr.cr-paid:hover td { background: var(--cr-blue-h); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) tr.cr-batal td { opacity: .55; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) td.c { text-align: center; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) td.r { text-align: right; font-variant-numeric: tabular-nums; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-fk { display: inline-flex; align-items: center; gap: 8px; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-tg { width: 20px; height: 18px; line-height: 1; border: 1px solid #93b4f5; border-radius: 4px; background: #eaf2ff;
       color: var(--cr-pri); font-size: .6rem; cursor: pointer; padding: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-kat { display: inline-block; padding: 3px 9px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-kat.rupa { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-kat.fitri { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-ket { display: inline-block; padding: 2px 10px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-ket.l { background: #dcfce7; border-color: #86efac; color: #166534; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-ket.t { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-ket.x { background: var(--cr-head); border-color: var(--cr-line); color: var(--cr-mute); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-bd { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #fee2e2; color: #b91c1c; font-size: .66rem; font-weight: 700; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) tr.cr-det td { padding: 0; background: var(--cr-card); }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-dt { margin: 6px 0 8px 24px; width: auto; min-width: 520px; font-size: .76rem; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-dt thead { position: static; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-dt th { background: var(--cr-card); font-weight: 600; color: var(--cr-mute); padding: 6px 12px; border-right: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-dt td { padding: 5px 12px; border-right: 0; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-empty { padding: 46px 16px; text-align: center; color: var(--cr-mute); font-size: .86rem; }
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-more { border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card); color: var(--cr-pri);
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-kat { display: inline-block; padding: 3px 9px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-kat.rupa { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-kat.fitri { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-ket { display: inline-block; padding: 2px 10px; border-radius: 6px; border: 1px solid; font-size: .72rem; font-weight: 700; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-ket.l { background: #dcfce7; border-color: #86efac; color: #166534; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-ket.t { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-ket.x { background: var(--cr-head); border-color: var(--cr-line); color: var(--cr-mute); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-bd { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #fee2e2; color: #b91c1c; font-size: .66rem; font-weight: 700; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) tr.cr-det td { padding: 0; background: var(--cr-card); }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-dt { margin: 6px 0 8px 24px; width: auto; min-width: 520px; font-size: .76rem; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-dt thead { position: static; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-dt th { background: var(--cr-card); font-weight: 600; color: var(--cr-mute); padding: 6px 12px; border-right: 0; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-dt td { padding: 5px 12px; border-right: 0; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-empty { padding: 46px 16px; text-align: center; color: var(--cr-mute); font-size: .86rem; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-more { border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-card); color: var(--cr-pri);
       font: inherit; font-size: .8rem; font-weight: 600; padding: 6px 16px; cursor: pointer; }
     @media (max-width: 960px) {
-      :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-grid { grid-template-columns: 1fr; }
-      :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-scroll { height: 60vh; }
-      :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-leg { margin-left: 0; }
-      :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-btn { flex: 1 1 auto; }
+      :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-grid { grid-template-columns: 1fr; }
+      :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-scroll { height: 60vh; }
+      :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-leg { margin-left: 0; }
+      :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-btn { flex: 1 1 auto; }
     }
       /* ===== TAB CEK CASH ===== */
     body.cc-on #monthFilter, body.cc-on #dateRng { display: none !important; }
@@ -1133,7 +1140,7 @@
     :root[data-theme="dark"] #tab-piutang .pt-tbl td.pt-df { color: #fca5a5; background: #2a1414; }
     #tab-piutang .pt-tbl tfoot td { text-align: right; }
     /* Tabel Anomali Data (di bawah tabel Piutang per Faktur) */
-    :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-hd h3 i.r { background: #dc2626; }
+    :is(#tab-cari,#tab-piutang,#tab-cekcash,#tab-silang) .cr-hd h3 i.r { background: #dc2626; }
     #tab-piutang .pt-an { margin-top: 14px; }
     #tab-piutang .pt-an .cr-scroll { height: auto; min-height: 0; max-height: 52vh; }
     #tab-piutang .pt-an .pt-tbl td.pt-an-d { white-space: normal; min-width: 340px; max-width: 560px; font-size: .76rem; }
@@ -1208,6 +1215,7 @@
         <button type="button" class="um-btn btn-cyber btn-uang" id="umTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9.2c-.4-.8-1.4-1.3-2.8-1.3-1.6 0-2.6.8-2.6 1.9 0 2.7 5.4 1.4 5.4 4.1 0 1.2-1.1 2-2.8 2-1.4 0-2.5-.6-3-1.5M12 6.5v1.4M12 16.1v1.4"></path></svg><span>Uang Masuk</span> <span class="tab-n" id="umN"></span></button>
         <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <button type="button" class="tab um-btn" data-tab="cari">🔍 Cari</button>
+        <button type="button" class="tab um-btn" data-tab="silang">🔗 Cek Silang</button>
         <div class="tab-gear" id="tabGear">
           <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Piutang (AR), Cek Cash, Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
           <div class="gear-dd" id="gearDd">
@@ -1383,6 +1391,44 @@
             <section class="cr-card">
               <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><select id="crMonU" title="Filter bulan"><option value="">Semua Bulan</option></select><span class="cr-cnt" id="crCntU"></span></div>
               <div class="cr-scroll" id="crSU"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-silang">
+        <div class="cr-wrap">
+          <div class="cr-bar">
+            <label class="cr-f">BULAN PENJUALAN
+              <select id="slMon"><option value="">Semua Bulan</option></select>
+            </label>
+            <label class="cr-f">PEMBAYARAN PENJUALAN
+              <select id="slPay"><option value="">Semua</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select>
+            </label>
+            <label class="cr-f">UANG MASUK
+              <select id="slUm"><option value="">Semua</option><option value="ADA">Sudah ada uang masuk</option><option value="BELUM">Belum ada uang masuk</option></select>
+            </label>
+            <label class="cr-f">SALES
+              <select id="slSales"><option value="">Semua Sales</option></select>
+            </label>
+            <label class="cr-f cr-grow">CARI TOKO / FAKTUR
+              <span class="cr-inwrap"><input type="text" id="slQ" autocomplete="off" placeholder="Opsional: nama toko / no faktur"></span>
+            </label>
+            <button type="button" class="cr-btn" id="slReset">✕ Reset</button>
+          </div>
+          <div class="cr-info">
+            <span><i class="cr-dot"></i>Penjualan: <b id="slNJ">0</b> faktur</span>
+            <span><i class="cr-dot"></i>Uang Masuk: <b id="slNU">0</b> baris</span>
+            <span class="cr-leg"><span><i class="cr-sw p"></i>sudah ada uang masuk</span><span><i class="cr-sw u"></i>belum ada</span><span style="color:#b91c1c">■ no faktur tidak ada di Penjualan</span></span>
+          </div>
+          <div class="cr-grid">
+            <section class="cr-card">
+              <div class="cr-hd"><h3><i></i>DATA PENJUALAN</h3><span class="cr-cnt" id="slCntJ"></span></div>
+              <div class="cr-scroll" id="slSJ"></div>
+            </section>
+            <section class="cr-card">
+              <div class="cr-hd"><h3><i class="g"></i>DATA UANG MASUK</h3><label class="sl-chk" title="Tampilkan hanya uang masuk yang no fakturnya tidak ditemukan di Data Penjualan (kemungkinan salah ketik)"><input type="checkbox" id="slOrph"> hanya salah no faktur</label><span class="cr-cnt" id="slCntU"></span></div>
+              <div class="cr-scroll" id="slSU"></div>
             </section>
           </div>
         </div>
@@ -1784,6 +1830,7 @@
     const tabState = {
       lengkap:     { data: [], filtered: [], page: 1, search: '' },
       cari:        { data: [], filtered: [], page: 1, search: '' },
+      silang:      { data: [], filtered: [], page: 1, search: '' },
       piutang:     { data: [], filtered: [], page: 1, search: '' },
       cekcash:     { data: [], filtered: [], page: 1, search: '' },
       batal:       { data: [], filtered: [], page: 1, search: '' },
@@ -2608,6 +2655,7 @@
 
     function renderTab(key) {
       if (key === 'cari') { if (window.cariRender) window.cariRender(); return; }
+      if (key === 'silang') { if (window.silangRender) window.silangRender(); return; }
       if (key === 'piutang') { if (window.piutangRender) window.piutangRender(); return; }
       if (key === 'cekcash') { if (window.cekcashRender) window.cekcashRender(); return; }
       if (key === 'uangmasuk' || key === 'tagihan' || key === 'panduan') return;
@@ -5860,6 +5908,160 @@
 
   /* sembunyikan filter bulan/tanggal header selama tab Cari aktif (tab ini punya filter sendiri) */
   new MutationObserver(function () { document.body.classList.toggle('cr-on', tabEl.classList.contains('active')); })
+    .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+<script>
+/* ===== TAB CEK SILANG: Data Penjualan (kiri) vs Data Uang Masuk (kanan), disaring Bulan Penjualan + Pembayaran Penjualan.
+   Kanan hanya menampilkan uang masuk milik faktur yang tampil di kiri. Klik baris kanan -> buka Arsip Uang Masuk, langsung mode edit no faktur. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var tabEl = $('tab-silang'); if (!tabEl) return;
+  var LIM = 150, umAll = [], umFkSet = new Set();
+  var byFk = null, byFkSrc = null, byFkLen = -1, vJ = [], vU = [], limJ = LIM, limU = LIM, loaded = false;
+
+  function fmt(n) { return (n === '' || n == null) ? '' : formatNum(n); }
+  function monLabel(k) { var p = k.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
+  function toks(q) { return q.toLowerCase().split(/\s+/).filter(Boolean); }
+  function hit(h, t) { for (var i = 0; i < t.length; i++) if (h.indexOf(t[i]) < 0) return false; return true; }
+  function build() {
+    if (byFk && byFkSrc === allData && byFkLen === allData.length) return;
+    byFk = new Map();
+    for (var i = 0; i < allData.length; i++) {
+      var r = allData[i], k = fkey(r); if (!k) continue;
+      var a = byFk.get(k); if (!a) { a = []; byFk.set(k, a); } a.push(r);
+    }
+    byFkSrc = allData; byFkLen = allData.length;
+  }
+  async function loadUM() {
+    var out = [], seen = new Set();
+    try {
+      var d0 = umMeta.date || umTodayISO();
+      umItems.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); out.push({ date: d0, it: it }); } });
+    } catch (e) {}
+    try {
+      var list = await arList('um');
+      list.forEach(function (x) {
+        var d = x.rec.date;
+        (x.rec.items || []).forEach(function (it) {
+          if (!it || !it.fk) return;
+          var k = d + '|' + it.fk; if (seen.has(k)) return; seen.add(k); out.push({ date: d, it: it });
+        });
+      });
+    } catch (e) { console.warn('Cek Silang: arsip Uang Masuk gagal dimuat', e); }
+    umAll = out; umFkSet = new Set(out.map(function (x) { return x.it.fk; })); loaded = true;
+  }
+  function fillSelects() {
+    build();
+    var sm = $('slMon'), cm = sm.value, mk = new Set(), sales = new Map();
+    byFk.forEach(function (lines) { var f = lines[0], m = monthKey(f.Tanggal); if (m) mk.add(m); var k = sKey(f); if (k && !sales.has(k)) sales.set(k, String(f.Sales).trim()); });
+    var ms = Array.from(mk).sort().reverse();
+    sm.innerHTML = '<option value="">Semua Bulan</option>' + ms.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
+    sm.value = ms.indexOf(cm) >= 0 ? cm : '';
+    var ss = $('slSales'), cs = ss.value, arr = Array.from(sales.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
+    ss.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
+    ss.value = sales.has(cs) ? cs : '';
+  }
+  function totalFaktur(fk, lines) {
+    var t = invTotals.get(fk);
+    if (t == null) { t = 0; lines.forEach(function (l) { t += Number(ibT(l)) || 0; }); }
+    return t;
+  }
+  function compute() {
+    build();
+    var mon = $('slMon').value, pay = $('slPay').value, um = $('slUm').value, sales = $('slSales').value, t = toks($('slQ').value.trim()), orph = $('slOrph').checked;
+    var out = [];
+    byFk.forEach(function (lines, fk) {
+      var f = lines[0];
+      if (mon && monthKey(f.Tanggal) !== mon) return;
+      if (sales && sKey(f) !== sales) return;
+      if (pay && String(f.Pembayaran || '').trim().toUpperCase() !== pay) return;
+      var has = umFkSet.has(fk);
+      if (um === 'ADA' && !has) return;
+      if (um === 'BELUM' && has) return;
+      if (t.length && !hit((String(f.Customer || '') + ' ' + String(f['No. Faktur'] || '') + ' ' + String(f.Alamat || '')).toLowerCase(), t)) return;
+      out.push({ fk: fk, f: f, lines: lines, dk: dateKey(f.Tanggal) || '', has: has });
+    });
+    out.sort(function (a, b) { return a.dk < b.dk ? 1 : a.dk > b.dk ? -1 : a.fk < b.fk ? 1 : -1; });
+    vJ = out;
+    if (orph) {
+      vU = umAll.filter(function (x) {
+        var it = x.it; if (byFk.has(it.fk)) return false;
+        if (sales && String(it.sales || '').trim().toUpperCase() !== sales) return false;
+        if (t.length && !hit((String(it.toko || '') + ' ' + String(it.noFaktur || '') + ' ' + it.fk).toLowerCase(), t)) return false;
+        return true;
+      });
+    } else {
+      var set = new Set(out.map(function (x) { return x.fk; }));
+      vU = umAll.filter(function (x) { return set.has(x.it.fk); });
+    }
+    vU = vU.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.it.fk < b.it.fk ? 1 : -1; });
+    limJ = limU = LIM;
+  }
+  function renderJ() {
+    var box = $('slSJ'), keep = box.scrollTop;
+    $('slCntJ').textContent = vJ.length + ' faktur';
+    if (!vJ.length) { box.innerHTML = '<div class="cr-empty">Tidak ada data penjualan yang cocok dengan filter.</div>'; return; }
+    var h = '<table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Bayar</th><th>TOTAL<br>FAKTUR</th><th>Uang<br>Masuk</th></tr></thead><tbody>';
+    vJ.slice(0, limJ).forEach(function (x) {
+      var f = x.f, bt = batalMap[x.fk];
+      h += '<tr class="' + (x.has ? 'cr-paid' : '') + (bt ? ' cr-batal' : '') + '"><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td>' + pe(f.Alamat) + '</td>' +
+        '<td class="c">' + pe(f.Sales) + '</td><td class="c">' + pe(f.Pembayaran) + '</td><td class="r">' + fmt(totalFaktur(x.fk, x.lines)) + (bt ? '<span class="cr-bd">BATAL</span>' : '') + '</td>' +
+        '<td class="c">' + (x.has ? '<span class="sl-ok">✓ ada</span>' : '<span class="sl-no">—</span>') + '</td></tr>';
+    });
+    if (vJ.length > limJ) h += '<tr><td colspan="8" class="c"><button type="button" class="cr-more" data-p="J">Tampilkan lebih banyak (sisa ' + (vJ.length - limJ) + ')</button></td></tr>';
+    box.innerHTML = h + '</tbody></table>'; box.scrollTop = keep;
+  }
+  function ketBadge(k) {
+    k = String(k || '').trim().toUpperCase(); if (!k) return '';
+    return '<span class="cr-ket ' + (k === 'LUNAS' ? 'l' : /^TITIP/.test(k) ? 't' : 'x') + '">' + pe(k) + '</span>';
+  }
+  function ddmm(iso) { var s = String(iso || ''); return s.length >= 10 ? s.slice(8, 10) + '-' + s.slice(5, 7) : s; }
+  function renderU() {
+    var box = $('slSU'), keep = box.scrollTop;
+    $('slCntU').textContent = vU.length + ' baris';
+    if (!vU.length) { box.innerHTML = '<div class="cr-empty">' + (loaded ? ($('slOrph').checked ? 'Tidak ada uang masuk dengan no faktur yang hilang dari Penjualan.' : 'Belum ada uang masuk untuk faktur yang tampil.') : 'Memuat Uang Masuk…') + '</div>'; return; }
+    var h = '<table><thead><tr><th>Tgl</th><th>Tgl Faktur</th><th>No. Faktur</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Cash</th><th>Transfer</th><th></th></tr></thead><tbody>';
+    vU.slice(0, limU).forEach(function (x) {
+      var it = x.it, c = (Number(it.mc) || 0) + (Number(it.rc) || 0), tr = (Number(it.mt) || 0) + (Number(it.rt) || 0), orp = !byFk.has(it.fk);
+      h += '<tr class="sl-clk cr-paid' + (orp ? ' sl-orph' : '') + '" data-fk="' + pe(it.fk) + '" data-date="' + pe(String(x.date).slice(0, 10)) + '" title="Klik untuk membetulkan No. Faktur baris ini (Arsip Uang Masuk)">' +
+        '<td class="c" title="' + pe(x.date) + '">' + pe(ddmm(x.date)) + '</td><td class="c">' + pe(it.tgl) + '</td><td class="c">' + pe(it.noFaktur || it.fk) + '</td><td class="c">' + ketBadge(it.ket) + '</td>' +
+        '<td>' + pe(it.toko) + '</td><td>' + pe(it.alamat) + '</td><td class="c">' + pe(it.sales) + '</td><td class="r">' + fmt(c || '') + '</td><td class="r">' + fmt(tr || '') + '</td><td class="c"><span class="sl-ed">✏️ Edit</span></td></tr>';
+    });
+    if (vU.length > limU) h += '<tr><td colspan="10" class="c"><button type="button" class="cr-more" data-p="U">Tampilkan lebih banyak (sisa ' + (vU.length - limU) + ')</button></td></tr>';
+    box.innerHTML = h + '</tbody></table>'; box.scrollTop = keep;
+  }
+  function render() {
+    $('slNJ').textContent = vJ.length.toLocaleString('id-ID'); $('slNU').textContent = vU.length.toLocaleString('id-ID');
+    renderJ(); renderU();
+  }
+  function refresh() { compute(); render(); }
+  function reset() { ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).value = ''; }); $('slQ').value = ''; $('slOrph').checked = false; refresh(); }
+
+  ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).addEventListener('change', refresh); });
+  $('slOrph').addEventListener('change', refresh);
+  $('slQ').addEventListener('input', refresh);
+  $('slReset').addEventListener('click', reset);
+  tabEl.addEventListener('click', function (e) {
+    var mo = e.target.closest('.cr-more');
+    if (mo) { if (mo.dataset.p === 'J') { limJ += LIM; renderJ(); } else { limU += LIM; renderU(); } return; }
+    var tr = e.target.closest('tr.sl-clk');
+    if (tr) arsipOpen('um', null, { fk: tr.getAttribute('data-fk'), date: tr.getAttribute('data-date'), sug: '' });
+  });
+
+  window.silangRender = function () {
+    fillSelects(); refresh();
+    loadUM().then(function () { fillSelects(); refresh(); }).catch(function () {});
+  };
+  /* setelah jendela Arsip ditutup (mis. habis menyimpan perbaikan) -> data dimuat ulang */
+  var arWas = false;
+  new MutationObserver(function () {
+    var open = !!$('arModal');
+    if (arWas && !open && tabEl.classList.contains('active')) loadUM().then(function () { refresh(); });
+    arWas = open;
+  }).observe(document.body, { childList: true });
+  new MutationObserver(function () { document.body.classList.toggle('sl-on', tabEl.classList.contains('active')); })
     .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
