@@ -5933,7 +5933,7 @@
   }
 
   function compute() {
-    build();
+    build(); susPool = null;
     var um = new Map();
     umAll.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
       var it = x.it, o = um.get(it.fk); if (!o) { o = { paid: 0, tag: 0, lunas: false, pays: [], ket: '', rows: [], n: 0 }; um.set(it.fk, o); }
@@ -6115,6 +6115,10 @@
   }
 
   function anomOf(r) {
+    if (r._an) return r._an;
+    return (r._an = anomOf0(r));
+  }
+  function anomOf0(r) {
     var a = [], tol = 1, hasDiff = r.cek === 'Ada Perbedaan';
     if (hasDiff) a.push({ k: 'DIFF', d: r.cekD || 'Data Penjualan dan Uang Masuk tidak cocok' });
     if (!hasDiff && r.paid > r.awal + tol)
@@ -6182,7 +6186,7 @@
     var out = [];
     rows.forEach(function (r) {
       if (r.lunas) return;
-      var c = umCandidates(r).filter(function (q) {
+      var c = umCandidates(r, getSus()).filter(function (q) {
         var l0 = byFk.get(q.it.fk), f0 = l0 && l0[0];
         q.orphan = !f0;
         q.foreign = !!f0 && custScore({ cust: f0.Customer, alamat: f0.Alamat }, q.it) === 0;
@@ -6231,7 +6235,14 @@
     MASTER: 'Lengkapi data Sales / Customer / Kode / Alamat di Data Penjualan.'
   };
   var STOPW = {}; ['TOKO','TK','UD','CV','PT','WARUNG','WARUNGAN','KIOS','BU','PAK','IBU','BAPAK','HJ','MAS','MBAK','DEPOT','MINI','MARKET','SWALAYAN','AGEN','KEDAI','DAN','CAB','CABANG','TANTE','OM','PASAR','PSR','PS','JALAN','JL','RAYA','DESA','DS','DSN','DUSUN','KEC','KEL','KAB','KOTA','GANG','GG','BLOK','NOMOR','SIMPANG','TERMINAL','RUKO','RSUD','PERUM','PERUMAHAN','TIMUR','BARAT','UTARA','SELATAN','TENGAH','PUSAT','BARU','LAMA'].forEach(function (w) { STOPW[w] = 1; });
-  function toks(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function (t) { return t.length >= 3 && !STOPW[t]; }); }
+  var _tokC = new Map();
+  function toks(x) {
+    var k = String(x || ''), v = _tokC.get(k);
+    if (v) return v;
+    v = k.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function (t) { return t.length >= 3 && !STOPW[t]; });
+    if (_tokC.size > 60000) _tokC.clear();
+    _tokC.set(k, v); return v;
+  }
   function lev(a, b) {
     a = String(a); b = String(b); if (a === b) return 0; if (Math.abs(a.length - b.length) > 3) return 9;
     var p = [], c, i, j; for (j = 0; j <= b.length; j++) p[j] = j;
@@ -6259,13 +6270,32 @@
     }
     return best;
   }
-  function umCandidates(r) {
-    var out = [];
+  /* Pool kandidat 'salah no faktur': hanya baris Uang Masuk yang no fakturnya tidak ada di Penjualan (orphan)
+     atau dipakai customer lain (foreign). Dihitung SEKALI per compute(), bukan per faktur. */
+  var susPool = null;
+  function getSus() {
+    if (susPool) return susPool;
+    susPool = [];
     umAll.forEach(function (x) {
+      var it = x.it; if (!it || !it.fk) return;
+      var amt = (Number(it.mc) || 0) + (Number(it.mt) || 0) + (Number(it.rc) || 0) + (Number(it.rt) || 0);
+      if (!(amt > 0)) return;
+      var l0 = byFk.get(it.fk), f0 = l0 && l0[0];
+      if (f0 && custScore({ cust: f0.Customer, alamat: f0.Alamat }, it) !== 0) return;
+      susPool.push(x);
+    });
+    return susPool;
+  }
+  function umCandidates(r, pool) {
+    var out = [];
+    (pool || umAll).forEach(function (x) {
       var it = x.it; if (!it || !it.fk || it.fk === r.fk) return;
       var amt = (Number(it.mc) || 0) + (Number(it.mt) || 0) + (Number(it.rc) || 0) + (Number(it.rt) || 0);
-      if (!(amt > 0) || custScore(r, it) < 2) return;
-      var why = [], orphan = !byFk.has(it.fk), d = lev(it.fk, r.fk);
+      if (!(amt > 0)) return;
+      var orphan0 = !byFk.has(it.fk);
+      if (!orphan0 && Math.abs(it.fk.length - r.fk.length) > 2) return;   /* lev pasti > 2 */
+      if (custScore(r, it) < 2) return;
+      var why = [], orphan = orphan0, d = lev(it.fk, r.fk);
       if (orphan) why.push('No faktur tidak ada di Data Penjualan');
       if (d <= 2) why.push('No faktur mirip (beda ' + d + ' karakter)');
       if (!why.length) return;
@@ -6441,11 +6471,16 @@
   $('ptBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) { lim += LIM; render(); } });
 
   /* dipanggil renderTab('piutang') setiap tab dibuka; Uang Masuk arsip dimuat ulang agar angka selalu terbaru */
+  var _seq = 0;
   window.piutangRender = function () {
-    lmReady.then(function () { if (tabEl.classList.contains('active') && umAll.length) { compute(); fillSelects(); render(); } });
+    var tk = ++_seq;
     if (!umAll.length) $('ptBody').innerHTML = '<div class="cr-empty">Menghitung piutang…</div>';
     else { try { compute(); fillSelects(); render(); } catch (e) { console.warn('Piutang gagal dihitung', e); } }
-    loadUM().then(function () { compute(); fillSelects(); render(); }).catch(function () {});
+    /* muat ulang arsip Uang Masuk + Lunas Manual, lalu hitung ulang SEKALI (bukan 2x seperti sebelumnya) */
+    Promise.all([lmReady, loadUM()]).then(function () {
+      if (tk !== _seq || !tabEl.classList.contains('active')) return;
+      setTimeout(function () { try { compute(); fillSelects(); render(); } catch (e) { console.warn('Piutang gagal dihitung', e); } }, 0);
+    }).catch(function () {});
   };
   new MutationObserver(function () { document.body.classList.toggle('pt-on', tabEl.classList.contains('active')); })
     .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
