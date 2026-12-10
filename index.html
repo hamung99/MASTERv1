@@ -1173,6 +1173,21 @@
     :root[data-theme="dark"] #tab-piutang .pt-tbl tr.pt-fr td { background: #2a1414 !important; }
     #tab-piutang .pt-mb { width: min(1100px, 100%); }
     #tab-piutang .pt-mf { padding: 8px 18px 16px; }
+    /* Anggap Lunas manual */
+    #tab-piutang .pt-lm { border: 1px solid #86efac; background: #f0fdf4; border-radius: 10px; padding: 12px 14px; }
+    :root[data-theme="dark"] #tab-piutang .pt-lm { border-color: #166534; background: #0f2418; }
+    #tab-piutang .pt-lm p { margin: 0 0 8px; font-size: .8rem; color: var(--cr-mute); }
+    #tab-piutang .pt-lm textarea { width: 100%; box-sizing: border-box; min-height: 58px; resize: vertical; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text); font: inherit; font-size: .86rem; padding: 8px 10px; outline: none; }
+    #tab-piutang .pt-lm textarea:focus { border-color: var(--cr-pri); }
+    #tab-piutang .pt-lm .pt-lmr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+    #tab-piutang .pt-lm .pt-chip { border: 1px solid var(--cr-line); background: var(--cr-card); color: var(--cr-text); border-radius: 999px; padding: 3px 11px; font-size: .74rem; cursor: pointer; }
+    #tab-piutang .pt-lm .pt-chip:hover { border-color: var(--cr-pri); }
+    #tab-piutang .pt-lm .pt-ok { margin-left: auto; height: 34px; padding: 0 16px; border: 0; border-radius: 6px; background: #16a34a; color: #fff; font-weight: 700; font-size: .84rem; cursor: pointer; }
+    #tab-piutang .pt-lm .pt-ok:hover { filter: brightness(1.08); }
+    #tab-piutang .pt-lm .pt-ok:disabled { opacity: .6; cursor: default; }
+    #tab-piutang .cr-btn .pt-lmn { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: #16a34a; color: #fff; font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
+    #tab-piutang .pt-lmx { border: 1px solid var(--cr-line); background: var(--cr-card); color: var(--cr-text); border-radius: 6px; height: 28px; padding: 0 10px; cursor: pointer; font-size: .76rem; }
+    #tab-piutang .pt-lmx:hover { border-color: #ef4444; color: #b91c1c; }
     #tab-piutang .pt-an-ok { padding: 22px 16px; text-align: center; color: #15803d; font-size: .86rem; font-weight: 600; }
 </style>
 </head>
@@ -1395,6 +1410,7 @@
               </div>
             </div>
             <button type="button" class="cr-btn" id="ptReset">✕ Reset</button>
+            <button type="button" class="cr-btn" id="ptLm" title="Faktur yang sudah ditandai lunas manual (bisa dibatalkan)">✔ Lunas Manual<span class="pt-lmn" id="ptLmN" style="display:none"></span></button>
             <button type="button" class="cr-btn" id="ptXls">⬇ Excel</button>
           </div>
           <div class="cr-info" id="ptSum"></div>
@@ -5824,6 +5840,44 @@
   function bucket(l) { return (l == null || l < 0) ? 0 : (l < 30 ? 1 : 2); }
   function dmy(iso) { return (typeof ttIsoToDmy === 'function') ? ttIsoToDmy(iso) : (iso || ''); }
 
+  /* ===== LUNAS MANUAL: sisa faktur dianggap lunas (mis. selisih bea materai Rp 10.000). Disimpan permanen di IndexedDB,
+     disembunyikan dari tabel Piutang, dan bisa dibatalkan lewat tombol "Lunas Manual". ===== */
+  var LM_DB = 'pjlunasmanual-v1' + DB_SFX, LM_ST = 'pjlunasmanual-data', lmItems = [], lmSet = new Set(), lmOk = false;
+  function lmOpen() {
+    return new Promise(function (ok, no) {
+      var q = indexedDB.open(LM_DB, 1);
+      q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(LM_ST)) q.result.createObjectStore(LM_ST); };
+      q.onsuccess = function () { var db = q.result; db.onversionchange = function () { db.close(); }; ok(db); };
+      q.onerror = function () { no(q.error); };
+    });
+  }
+  function lmApply() {
+    lmSet = new Set(lmItems.map(function (x) { return x.fk; }));
+    var n = $('ptLmN'); if (n) { n.textContent = lmItems.length; n.style.display = lmItems.length ? '' : 'none'; }
+  }
+  async function lmLoad() {
+    try {
+      var db = await lmOpen();
+      var v = await new Promise(function (ok, no) { var r = db.transaction(LM_ST, 'readonly').objectStore(LM_ST).get('latest'); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; });
+      db.close();
+      lmItems = (v && Array.isArray(v.items)) ? v.items : []; lmOk = true;
+    } catch (e) { console.error('Gagal memuat Lunas Manual:', e); pbSaveFail('Data Lunas Manual gagal dimuat — perubahan tidak disimpan agar data lama aman. Muat ulang halaman.'); }
+    lmApply();
+  }
+  async function lmSave() {
+    if (!lmOk) { pbSaveFail('Lunas Manual tidak disimpan (data gagal dimuat). Muat ulang halaman.'); return false; }
+    try {
+      var db = await lmOpen();
+      try {
+        await new Promise(function (ok, no) { var tx = db.transaction(LM_ST, 'readwrite'); tx.objectStore(LM_ST).put({ items: lmItems }, 'latest'); tx.oncomplete = ok; tx.onerror = tx.onabort = function () { no(tx.error); }; });
+      } finally { db.close(); }
+      try { var bc = new BroadcastChannel(BC_NAME); bc.postMessage('lunasmanual'); bc.close(); } catch (e) {}
+      return true;
+    } catch (e) { console.error('Gagal menyimpan Lunas Manual:', e); pbSaveFail('Lunas Manual GAGAL disimpan permanen. Perubahan akan hilang setelah reload.'); return false; }
+  }
+  var lmReady = lmLoad();
+  try { var _lmBc = new BroadcastChannel(BC_NAME); _lmBc.onmessage = function (e) { if (e.data === 'lunasmanual') lmLoad().then(function () { if (tabEl.classList.contains('active')) { compute(); fillSelects(); render(); } }); }; } catch (e) {}
+
   function build() {
     if (byFk && byFkSrc === allData && byFkLen === allData.length) return;
     byFk = new Map();
@@ -5890,7 +5944,7 @@
     var out = [];
     byFk.forEach(function (lines, fk) {
       var f = lines[0];
-      if (!isTempo(f) || batalMap[fk]) return;
+      if (!isTempo(f) || batalMap[fk] || lmSet.has(fk)) return;   /* lmSet = ditandai lunas manual -> tidak masuk Piutang AR */
       var total = invTotals.get(fk) || 0; if (!(total > 0)) return;
       var te = tt.get(fk), uAll = um.get(fk), u = (uAll && uAll.n > 0) ? uAll : null, g = tg.get(fk), bb = bbm.get(fk), awal, paid, sisa, pays = [], ket = '';
       if (te) {
@@ -6170,6 +6224,13 @@
     if (!r) return;
     var an = anomOf(r), sc = r.src || {}, kv = function (l, v) { return '<div><span>' + l + '</span><b>' + (v === '' || v == null ? '-' : pe(v)) + '</b></div>'; };
     var h = '<div class="pt-mh"><h3>Faktur ' + pe(r.no) + ' — ' + pe(r.cust) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
+    if (!r.lunas) h += '<div class="pt-ms"><h4>AKSI — ANGGAP LUNAS</h4><div class="pt-lm"><p>Dipakai bila sisa <b>Rp ' + rp(r.sisa) + '</b> bukan utang sebenarnya (mis. dipotong materai, pembulatan, selisih kecil yang sudah disepakati). ' +
+      'Faktur akan <b>hilang dari Piutang AR</b>. Bisa dibatalkan kapan saja lewat tombol <b>✔ Lunas Manual</b>.</p>' +
+      '<textarea id="ptLmCat" maxlength="300" placeholder="Catatan keterangan (wajib), mis: Dipotong materai Rp 10.000"></textarea>' +
+      '<div class="pt-lmr"><span style="font-size:.72rem;color:var(--cr-mute)">Isi cepat:</span>' +
+      '<button type="button" class="pt-chip" data-lmc="Dipotong materai Rp ' + rp(r.sisa) + '">Materai</button>' +
+      '<button type="button" class="pt-chip" data-lmc="Pembulatan / selisih kecil Rp ' + rp(r.sisa) + '">Pembulatan</button>' +
+      '<button type="button" class="pt-ok" id="ptLmOk" data-fk="' + pe(r.fk) + '">✔ Anggap Lunas &amp; Hapus dari Piutang AR</button></div></div></div>';
     h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN)</h4><div class="pt-kv">' +
       kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
       kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Ket', r.ket) + '</div></div>';
@@ -6205,6 +6266,48 @@
       cmp.map(function (q) { return '<tr><td>' + pe(q[0]) + '</td><td class="r">' + q[1] + '</td><td class="r">' + q[2] + '</td><td>' + pe(q[3]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     $('ptMb').innerHTML = h; $('ptMd').classList.add('on'); $('ptMb').scrollTop = 0;
   }
+  async function lmMark(fk) {
+    var r = null; for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) { r = recs[i]; break; }
+    var ta = $('ptLmCat'), cat = ta ? ta.value.trim() : '';
+    if (!r) return;
+    if (!cat) { pbToast('Isi dulu catatan keterangannya'); if (ta) ta.focus(); return; }
+    if (!confirm('Anggap faktur ' + r.no + ' (' + r.cust + ') LUNAS?\n\nSisa Rp ' + rp(r.sisa) + ' dianggap lunas dan faktur dihapus dari Piutang AR.\nCatatan: ' + cat + '\n\n(Bisa dibatalkan lewat tombol "Lunas Manual")')) return;
+    var btn = $('ptLmOk'); if (btn) btn.disabled = true;
+    await lmReady;
+    var old = lmItems;
+    lmItems = lmItems.filter(function (x) { return x.fk !== fk; });
+    lmItems.push({ fk: fk, no: r.no, tgl: r.tgl, cust: r.cust, kd: r.kd, alamat: r.alamat, sales: r.sales, awal: r.awal, paid: r.paid, sisa: r.sisa, catatan: cat, at: new Date().toISOString() });
+    lmApply();
+    if (!(await lmSave())) { lmItems = old; lmApply(); if (btn) btn.disabled = false; return; }
+    closeDetail(); compute(); fillSelects(); render();
+    pbToast('Faktur ' + r.no + ' dianggap lunas — dihapus dari Piutang AR');
+  }
+  async function lmUndo(fk) {
+    var x = lmItems.filter(function (y) { return y.fk === fk; })[0]; if (!x) return;
+    if (!confirm('Batalkan lunas manual faktur ' + x.no + '?\nFaktur akan muncul kembali di Piutang AR.')) return;
+    var old = lmItems; lmItems = lmItems.filter(function (y) { return y.fk !== fk; }); lmApply();
+    if (!(await lmSave())) { lmItems = old; lmApply(); return; }
+    compute(); fillSelects(); render(); lmList();
+    pbToast('Faktur ' + x.no + ' dikembalikan ke Piutang AR');
+  }
+  function lmList() {
+    var rows = lmItems.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    var tot = rows.reduce(function (a, x) { return a + (Number(x.sisa) || 0); }, 0);
+    var h = '<div class="pt-mh"><h3>Lunas Manual — ' + rows.length + ' faktur · Rp ' + rp(tot) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
+    h += '<div class="pt-ms pt-mf"><p style="margin:0 0 10px;font-size:.78rem;color:var(--cr-mute)">Faktur di sini dianggap lunas dan tidak dihitung di Piutang AR. Klik <b>Batalkan</b> untuk mengembalikannya.</p>' + (rows.length ?
+      '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Sisa Dilunasi</th><th>Catatan</th><th>Tgl Ditandai</th><th></th></tr></thead><tbody>' +
+      rows.map(function (x) {
+        var d = x.at ? new Date(x.at) : null, ds = d && !isNaN(d) ? String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() : '';
+        return '<tr><td class="c">' + pe(x.tgl) + '</td><td class="c">' + pe(x.no) + '</td><td>' + pe(x.cust) + '</td><td>' + pe(x.sales) + '</td><td class="r">' + rp(x.sisa) + '</td><td style="white-space:normal;min-width:220px">' + pe(x.catatan) + '</td><td class="c">' + ds + '</td><td class="c"><button type="button" class="pt-lmx" data-lmu="' + pe(x.fk) + '">↩ Batalkan</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="cr-empty" style="padding:24px">Belum ada faktur yang ditandai lunas manual.</div>') + '</div>';
+    $('ptMb').innerHTML = h; $('ptMd').classList.add('on'); $('ptMb').scrollTop = 0;
+  }
+  $('ptLm').addEventListener('click', function () { lmReady.then(lmList); });
+  $('ptMb').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-lmc]'); if (c) { var ta = $('ptLmCat'); if (ta) { ta.value = c.getAttribute('data-lmc'); ta.focus(); } return; }
+    var o = e.target.closest('#ptLmOk'); if (o) { lmMark(o.getAttribute('data-fk')); return; }
+    var u = e.target.closest('[data-lmu]'); if (u) lmUndo(u.getAttribute('data-lmu'));
+  });
   $('ptMd').addEventListener('click', function (e) { if (e.target === $('ptMd') || e.target.closest('#ptMx')) closeDetail(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ptMd').classList.contains('on')) closeDetail(); });
   function rowClick(e) { if (e.target.closest('.cr-more')) return; var tr = e.target.closest('tr[data-fk]'); if (tr) openDetail(tr.getAttribute('data-fk')); }
@@ -6236,6 +6339,12 @@
       wa['!cols'] = [11, 14, 18, 30, 14, 14, 14, 14, 14, 12, 40, 90].map(function (w) { return { wch: w }; });
       XLSX.utils.book_append_sheet(wb, wa, 'Anomali');
     }
+    if (lmItems.length) {
+      var C = [['Tgl Faktur', 'Sales', 'No. Faktur', 'Customer', 'Kd Customer', 'Tagihan Awal', 'Total Bayar', 'Sisa Dilunasi', 'Catatan', 'Tgl Ditandai']];
+      lmItems.forEach(function (x) { C.push([x.tgl, x.sales, x.no, x.cust, x.kd, x.awal, x.paid, x.sisa, x.catatan, x.at ? String(x.at).slice(0, 10) : '']); });
+      var wl = XLSX.utils.aoa_to_sheet(C); wl['!cols'] = [11, 14, 18, 30, 14, 14, 14, 14, 50, 12].map(function (w) { return { wch: w }; });
+      XLSX.utils.book_append_sheet(wb, wl, 'Lunas Manual');
+    }
     var d = new Date();
     XLSX.writeFile(wb, 'Piutang_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.xlsx');
   }
@@ -6262,6 +6371,7 @@
 
   /* dipanggil renderTab('piutang') setiap tab dibuka; Uang Masuk arsip dimuat ulang agar angka selalu terbaru */
   window.piutangRender = function () {
+    lmReady.then(function () { if (tabEl.classList.contains('active') && umAll.length) { compute(); fillSelects(); render(); } });
     if (!umAll.length) $('ptBody').innerHTML = '<div class="cr-empty">Menghitung piutang…</div>';
     else { try { compute(); fillSelects(); render(); } catch (e) { console.warn('Piutang gagal dihitung', e); } }
     loadUM().then(function () { compute(); fillSelects(); render(); }).catch(function () {});
