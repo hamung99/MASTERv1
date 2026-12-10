@@ -1417,6 +1417,7 @@
               <span class="cr-inwrap"><input type="text" id="slQ" autocomplete="off" placeholder="Opsional: nama toko / no faktur"></span>
             </label>
             <button type="button" class="cr-btn" id="slReset">✕ Reset</button>
+            <button type="button" class="cr-btn" id="slXls" title="Simpan tabel yang sedang tampil ke Excel (lengkap dengan judul dan total)">⬇ Excel</button>
           </div>
           <div class="cr-info">
             <span><i class="cr-dot"></i>Penjualan: <b id="slNJ">0</b> faktur</span>
@@ -6042,6 +6043,58 @@
     $('slNJ').textContent = vJ.length.toLocaleString('id-ID'); $('slNU').textContent = vU.length.toLocaleString('id-ID');
     renderJ(); renderU();
   }
+
+  async function exportXls() {
+    try { await window.libsReady; } catch (e) {}
+    if (!window.XLSX) { pbToast('Library Excel belum termuat — cek koneksi lalu coba lagi'); return; }
+    if (!vJ.length && !vU.length) { pbToast('Tidak ada data untuk disimpan'); return; }
+    var txt = function (id) { var e = $(id); return e.value ? e.options[e.selectedIndex].text : ''; };
+    var fl = [];
+    if (txt('slMon')) fl.push('Bulan ' + txt('slMon'));
+    if (txt('slPay')) fl.push('Pembayaran ' + txt('slPay'));
+    if (txt('slUm')) fl.push(txt('slUm'));
+    if (txt('slSales')) fl.push('Sales ' + txt('slSales'));
+    if ($('slQ').value.trim()) fl.push('Cari "' + $('slQ').value.trim() + '"');
+    var ket = fl.length ? fl.join(' · ') : 'Semua data';
+    var now = new Date(), tglCetak = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear();
+    var num = function (v) { return Number(v) || 0; };
+
+    /* --- Sheet 1: Data Penjualan --- */
+    var A = [['CEK SILANG — DATA PENJUALAN'], ['Filter: ' + ket], ['Dicetak: ' + tglCetak], [],
+      ['No', 'Tanggal', 'No. Faktur', 'Customer', 'Alamat', 'Sales', 'Bayar', 'Total Faktur', 'Uang Masuk']];
+    var sumJ = 0;
+    vJ.forEach(function (x, i) {
+      var f = x.f, t = num(totalFaktur(x.fk, x.lines)); sumJ += t;
+      A.push([i + 1, f.Tanggal, f['No. Faktur'], f.Customer, f.Alamat, f.Sales, f.Pembayaran, t, x.has ? 'Sudah ada' : 'Belum ada']);
+    });
+    A.push([]); A.push(['', '', '', '', '', '', 'TOTAL', sumJ, vJ.length + ' faktur']);
+    var wsA = XLSX.utils.aoa_to_sheet(A);
+    wsA['!cols'] = [5, 11, 18, 26, 24, 10, 9, 15, 13].map(function (w) { return { wch: w }; });
+    wsA['!merges'] = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: 8 } }; });
+    for (var r = 5; r < A.length; r++) { var c = wsA[XLSX.utils.encode_cell({ r: r, c: 7 })]; if (c && typeof c.v === 'number') c.z = '#,##0'; }
+
+    /* --- Sheet 2: Data Uang Masuk --- */
+    var B = [['CEK SILANG — DATA UANG MASUK'], ['Filter: ' + ket + ($('slQU').value.trim() ? ' · Cari Uang Masuk "' + $('slQU').value.trim() + '"' : '') + ($('slOrph').checked ? ' · hanya salah no faktur' : '')], ['Dicetak: ' + tglCetak], [],
+      ['No', 'Tgl Bayar', 'Tgl Faktur', 'No. Faktur', 'Ket', 'Nama Toko', 'Alamat', 'Sales', 'Tagihan', 'Cash', 'Transfer', 'Total Bayar', 'Status No. Faktur']];
+    var sT = 0, sC = 0, sTr = 0, sB = 0;
+    vU.forEach(function (x, i) {
+      var it = x.it, c = num(it.mc) + num(it.rc), tr = num(it.mt) + num(it.rt);
+      sT += num(it.tagihan); sC += c; sTr += tr; sB += c + tr;
+      B.push([i + 1, x.date, it.tgl, it.noFaktur || it.fk, it.ket || '', it.toko, it.alamat, it.sales, num(it.tagihan), c, tr, c + tr, byFk.has(it.fk) ? '' : 'Tidak ada di Penjualan']);
+    });
+    B.push([]); B.push(['', '', '', '', '', '', '', 'TOTAL', sT, sC, sTr, sB, vU.length + ' baris']);
+    var wsB = XLSX.utils.aoa_to_sheet(B);
+    wsB['!cols'] = [5, 11, 11, 18, 22, 24, 22, 10, 13, 13, 13, 14, 22].map(function (w) { return { wch: w }; });
+    wsB['!merges'] = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: 12 } }; });
+    for (var r2 = 5; r2 < B.length; r2++) for (var k = 8; k <= 11; k++) { var c2 = wsB[XLSX.utils.encode_cell({ r: r2, c: k })]; if (c2 && typeof c2.v === 'number') c2.z = '#,##0'; }
+
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsA, 'Penjualan');
+    XLSX.utils.book_append_sheet(wb, wsB, 'Uang Masuk');
+    var nm = (txt('slMon') || 'Semua Bulan').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_');
+    XLSX.writeFile(wb, 'Cek_Silang_' + nm + (txt('slPay') ? '_' + txt('slPay') : '') + '.xlsx');
+    pbToast('✔ Excel tersimpan: ' + vJ.length + ' faktur penjualan · ' + vU.length + ' baris uang masuk');
+  }
   function refresh() { compute(); render(); }
   function reset() { ['slMon', 'slPay', 'slUm', 'slSales'].forEach(function (id) { $(id).value = ''; }); $('slQ').value = ''; $('slQU').value = ''; $('slOrph').checked = false; refresh(); }
 
@@ -6050,6 +6103,7 @@
   $('slQ').addEventListener('input', refresh);
   $('slQU').addEventListener('input', refresh);
   $('slReset').addEventListener('click', reset);
+  $('slXls').addEventListener('click', exportXls);
   tabEl.addEventListener('click', function (e) {
     var mo = e.target.closest('.cr-more');
     if (mo) { if (mo.dataset.p === 'J') { limJ += LIM; renderJ(); } else { limU += LIM; renderU(); } return; }
