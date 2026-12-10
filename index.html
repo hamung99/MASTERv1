@@ -6953,6 +6953,26 @@
         ket: 'NO FAKTUR TIDAK ADA di Data Penjualan — uang masuk Rp ' + rp(paid) + ' (klik untuk cek)' });
     });
     out.sort(function (a, b) { return a.dk < b.dk ? 1 : a.dk > b.dk ? -1 : String(a.no) < String(b.no) ? 1 : -1; });
+    /* Faktur Belum/Kurang bayar + Uang Masuk 'no faktur tidak ada di Penjualan' atas nama toko yang sama dan no faktur mirip / nominal sama
+       -> hampir pasti salah ketik no faktur di Uang Masuk. Ditandai di kolom Ket dan bisa langsung dibetulkan dari detail. */
+    var orphs = out.filter(function (r) { return r.orphan; });
+    if (orphs.length) out.forEach(function (r) {
+      if (r.orphan || r.st === 'COCOK') return;
+      var best = null, bs = -1;
+      orphs.forEach(function (o) {
+        var q = o.u.rows[o.u.rows.length - 1];
+        if (custScore({ cust: r.cust, alamat: r.alamat }, q) !== 2) return;
+        var d = lev(o.fk, r.fk), am = Math.abs(o.paid - r.total) <= TOL || (r.st === 'KURANG' && Math.abs(o.paid + r.diff) <= TOL);
+        if (!(d <= 2 || am)) return;
+        var sc = (d <= 2 ? 3 - d : 0) + (am ? 2 : 0);
+        if (sc > bs) { bs = sc; best = o; }
+      });
+      if (!best) return;
+      var lr = best.u.rows[best.u.rows.length - 1];
+      r.sug = { fk: best.fk, no: best.no, date: String(lr.tgl).slice(0, 10), paid: best.paid };
+      r.ket += ' ⚠ MUNGKIN SALAH KETIK: uang masuk no ' + best.no + ' Rp ' + rp(best.paid) + ' (no faktur tidak ada di Penjualan) — klik baris untuk membetulkan';
+      if (!best.sugNo) { best.sugNo = r.no; best.ket += ' → mungkin faktur ' + r.no; }
+    });
     recs = out;
   }
 
@@ -7060,6 +7080,15 @@
       '<div><span>Total Uang Masuk (dihitung)</span><b>' + rp(r.paid) + '</b></div>' +
       (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>' +
       (r.orphan ? '' : '<div style="margin-top:8px"><span class="cr-ket ' + (r.st === 'COCOK' ? 'l' : r.st === 'BELUM' ? 'x' : 't') + '">' + pe(ST_TXT[r.st]) + '</span> <span class="cc-hint">' + pe(r.ket) + '</span></div>') + '</div>';
+    var fx = null;
+    if (r.orphan) {
+      var lr0 = r.u.rows[r.u.rows.length - 1], g0 = r.sugNo || (guessFaktur(r)[0] ? guessFaktur(r)[0].f['No. Faktur'] : '');
+      fx = { fk: r.fk, date: String(lr0.tgl).slice(0, 10), sug: g0, txt: 'Uang masuk no <b>' + pe(r.no) + '</b> tidak ada di Data Penjualan' + (g0 ? ', kemungkinan milik faktur <b>' + pe(g0) + '</b>.' : '.') };
+    } else if (r.sug) {
+      fx = { fk: r.sug.fk, date: r.sug.date, sug: r.no, txt: 'Ada uang masuk Rp ' + rp(r.sug.paid) + ' atas nama toko ini dengan no faktur <b>' + pe(r.sug.no) + '</b> (tidak ada di Data Penjualan). Kemungkinan itu pembayaran faktur ini.' };
+    }
+    if (fx) h += '<div class="pt-ms"><h4>BETULKAN NO FAKTUR</h4><div class="pt-ai w"><span class="pt-an-b w">KEMUNGKINAN SALAH KETIK</span> ' + fx.txt +
+      '<div style="margin-top:8px"><button type="button" class="pb-btn um-send" data-fix="1" data-fk="' + pe(fx.fk) + '" data-date="' + pe(fx.date) + '" data-sug="' + pe(fx.sug) + '">✏️ Betulkan No. Faktur di Uang Masuk' + (fx.sug ? ' → ' + pe(fx.sug) : '') + '</button></div></div></div>';
     var u = r.uAll;
     h += '<div class="pt-ms"><h4>DATA UANG MASUK DENGAN NO FAKTUR INI (' + (u ? u.rows.length : 0) + ')</h4>' + umTbl(u ? u.rows : [], false) + '</div>';
     if (u && u.foreign.length) h += '<div class="pt-ms"><h4>UANG MASUK NO FAKTUR INI TAPI NAMA TOKO BEDA — TIDAK DIHITUNG (' + u.foreign.length + ')</h4>' + umTbl(u.foreign, true) +
@@ -7087,7 +7116,17 @@
   }
   function closeDetail() { $('ccMd').classList.remove('on'); }
   $('ccBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) return; var tr = e.target.closest('tr[data-fk]'); if (tr) openDetail(tr.getAttribute('data-fk')); });
-  $('ccMd').addEventListener('click', function (e) { if (e.target === $('ccMd') || e.target.closest('#ccMx')) closeDetail(); });
+  $('ccMd').addEventListener('click', function (e) {
+    if (e.target === $('ccMd') || e.target.closest('#ccMx')) { closeDetail(); return; }
+    var b = e.target.closest('[data-fix]');
+    if (b) { closeDetail(); arsipOpen('um', null, { fk: b.getAttribute('data-fk'), date: b.getAttribute('data-date'), sug: b.getAttribute('data-sug') }); }
+  });
+  var arWas = false;   /* jendela Arsip ditutup (mis. habis menyimpan perbaikan) -> hitung ulang */
+  new MutationObserver(function () {
+    var open = !!document.getElementById('arModal');
+    if (arWas && !open && tabEl.classList.contains('active')) loadUM().then(function () { compute(); fillSelects(); render(); }).catch(function () {});
+    arWas = open;
+  }).observe(document.body, { childList: true });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ccMd').classList.contains('on')) closeDetail(); });
 
   async function exportXls() {
