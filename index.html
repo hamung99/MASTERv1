@@ -925,6 +925,20 @@
     :root[data-theme="dark"] :is(#tab-cari,#tab-piutang,#tab-cekcash) { --cr-bg:#0d1117; --cr-card:#161b22; --cr-line:#30363d; --cr-text:#e6edf3; --cr-mute:#8b949e;
       --cr-head:#21262d; --cr-blue:#1b3a5e; --cr-blue-h:#224a78; --cr-hover:#1c2330; --cr-pri:#2f6feb; --cr-in:#0d1117; }
     body.cr-on #monthFilter, body.cr-on #dateRng { display: none !important; }
+    /* dropdown multi-pilih (centang) untuk Bulan Faktur di tab Piutang */
+    #tab-piutang .ms-wrap { position: relative; }
+    #tab-piutang .ms-btn { height: 34px; min-width: 170px; max-width: 260px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text); font: inherit; font-size: .86rem; padding: 0 10px; cursor: pointer; }
+    #tab-piutang .ms-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tab-piutang .ms-btn i { font-style: normal; font-size: .75rem; color: var(--cr-mute); }
+    #tab-piutang .ms-btn:focus, #tab-piutang .ms-wrap.open .ms-btn { border-color: var(--cr-pri); outline: none; }
+    #tab-piutang .ms-pn { display: none; position: absolute; left: 0; top: calc(100% + 4px); z-index: 50; min-width: 100%; width: max-content; max-height: 300px; overflow: auto;
+      background: var(--cr-card); color: var(--cr-text); border: 1px solid var(--cr-line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; }
+    #tab-piutang .ms-wrap.open .ms-pn { display: block; }
+    #tab-piutang .ms-pn label { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: .85rem; white-space: nowrap; }
+    #tab-piutang .ms-pn label:hover { background: var(--cr-hover); }
+    #tab-piutang .ms-pn input { width: 15px; height: 15px; margin: 0; accent-color: var(--cr-pri); cursor: pointer; }
+    #tab-piutang .ms-pn .ms-all { font-weight: 700; border-bottom: 1px solid var(--cr-line); border-radius: 6px 6px 0 0; margin-bottom: 3px; }
     :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-wrap { background: var(--cr-bg); color: var(--cr-text); padding: 10px 12px 12px; border-radius: 8px; }
     :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
     :is(#tab-cari,#tab-piutang,#tab-cekcash) .cr-f { display: flex; flex-direction: column; gap: 3px; font-size: .66rem; color: var(--cr-mute); letter-spacing: .03em; }
@@ -1374,9 +1388,12 @@
             <label class="cr-f">UMUR
               <select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">Lewat ≥ 1 bulan</option></select>
             </label>
-            <label class="cr-f">BULAN FAKTUR
-              <select id="ptMon"><option value="">Semua Bulan</option></select>
-            </label>
+            <div class="cr-f">BULAN FAKTUR
+              <div class="ms-wrap" id="ptMonW">
+                <button type="button" class="ms-btn" id="ptMon" aria-haspopup="true" aria-expanded="false" title="Bisa pilih lebih dari satu bulan"><span id="ptMonTxt">Semua Bulan</span><i>▾</i></button>
+                <div class="ms-pn" id="ptMonP" role="group" aria-label="Pilih bulan faktur"></div>
+              </div>
+            </div>
             <button type="button" class="cr-btn" id="ptReset">✕ Reset</button>
             <button type="button" class="cr-btn" id="ptXls">⬇ Excel</button>
           </div>
@@ -5799,7 +5816,7 @@
   var tabEl = $('tab-piutang'); if (!tabEl) return;
   var LIM = 300, lim = LIM;
   var anomView = [], umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = null;
-  var BK = ['Belum jatuh tempo', 'Lewat JT 0–29 hari', 'Lewat ≥ 1 bulan'], monTouched = false;
+  var BK = ['Belum jatuh tempo', 'Lewat JT 0–29 hari', 'Lewat ≥ 1 bulan'], monTouched = false, monSel = new Set(), monKeys = [];
 
   function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
   function cell(n) { return n ? rp(n) : ''; }
@@ -5936,17 +5953,29 @@
     var arr = Array.from(m.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
     s.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
     s.value = m.has(cs) ? cs : '';
-    var mo = $('ptMon'), cm = mo.value, ks = Array.from(new Set(recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
-    mo.innerHTML = '<option value="">Semua Bulan</option>' + ks.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
-    if (!monTouched && ks.length) mo.value = ks[0];             /* pertama kali dibuka: langsung tampilkan bulan terkini */
-    else mo.value = ks.indexOf(cm) >= 0 ? cm : '';
+    var ks = Array.from(new Set(recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
+    monKeys = ks;
+    if (!monTouched && ks.length) monSel = new Set([ks[0]]);    /* pertama kali dibuka: langsung tampilkan bulan terkini */
+    else monSel = new Set(Array.from(monSel).filter(function (k) { return ks.indexOf(k) >= 0; }));   /* kosong = Semua Bulan */
+    drawMon();
+  }
+
+  /* Bulan Faktur: dropdown centang, bisa pilih beberapa bulan (faktur tempo sering lintas bulan). Tidak ada centang = Semua Bulan */
+  function drawMon() {
+    $('ptMonP').innerHTML = '<label class="ms-all"><input type="checkbox" data-all="1"' + (monSel.size ? '' : ' checked') + '> Semua Bulan</label>' +
+      monKeys.map(function (k) { return '<label><input type="checkbox" value="' + k + '"' + (monSel.has(k) ? ' checked' : '') + '> ' + monLabel(k) + '</label>'; }).join('');
+    var sel = monKeys.filter(function (k) { return monSel.has(k); }), t;
+    if (!sel.length) t = 'Semua Bulan';
+    else if (sel.length <= 2) t = sel.map(monLabel).join(', ');
+    else t = sel.length + ' bulan dipilih';
+    $('ptMonTxt').textContent = t;
   }
 
   function filtered() {
-    var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, mo = $('ptMon').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
+    var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
     var rows = recs.filter(function (r) {
       if (sl && r.sales.toUpperCase() !== sl) return false;
-      if (mo && r.mk !== mo) return false;
+      if (monSel.size && !monSel.has(r.mk)) return false;
       if (kt && r.kat !== kt) return false;
       if (st === 'ANOMALI') { if (!anomOf(r).length) return false; } else if (st && stTxt(r) !== st) return false;
       if (ag === '0' && r.b !== 0) return false;
@@ -6214,8 +6243,20 @@
   var _t;
   $('ptQ').addEventListener('input', function () { clearTimeout(_t); _t = setTimeout(function () { lim = LIM; render(); }, 200); });
   $('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM; render(); $('ptQ').focus(); });
-  ['ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt', 'ptAnJenis'].forEach(function (id) { $(id).addEventListener('change', function () { if (id === 'ptMon') monTouched = true; lim = LIM; render(); }); });
-  $('ptReset').addEventListener('click', function () { $('ptQ').value = ''; $('ptSales').value = ''; $('ptAge').value = ''; $('ptKat').value = ''; $('ptSt').value = ''; $('ptAnJenis').value = ''; monTouched = false; lim = LIM; fillSelects(); render(); });
+  ['ptSales', 'ptAge', 'ptKat', 'ptSt', 'ptAnJenis'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
+  /* dropdown multi-pilih Bulan Faktur */
+  $('ptMon').addEventListener('click', function (e) { e.stopPropagation(); var w = $('ptMonW'), o = !w.classList.contains('open'); w.classList.toggle('open', o); this.setAttribute('aria-expanded', o); });
+  $('ptMonP').addEventListener('click', function (e) { e.stopPropagation(); });
+  $('ptMonP').addEventListener('change', function (e) {
+    var t = e.target; monTouched = true;
+    if (t.getAttribute('data-all')) monSel = new Set();                 /* Semua Bulan = hapus semua centang */
+    else if (t.checked) monSel.add(t.value); else monSel.delete(t.value);
+    drawMon(); lim = LIM; render();
+  });
+  function closeMon() { $('ptMonW').classList.remove('open'); $('ptMon').setAttribute('aria-expanded', 'false'); }
+  document.addEventListener('click', closeMon);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMon(); });
+  $('ptReset').addEventListener('click', function () { $('ptQ').value = ''; $('ptSales').value = ''; $('ptAge').value = ''; $('ptKat').value = ''; $('ptSt').value = ''; $('ptAnJenis').value = ''; monTouched = false; monSel = new Set(); lim = LIM; fillSelects(); render(); });
   $('ptXls').addEventListener('click', exportXls);
   $('ptBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) { lim += LIM; render(); } });
 
