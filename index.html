@@ -5954,6 +5954,15 @@
   }
 
   /* Cek silang Data Penjualan (total faktur) vs Uang Masuk (arsip + aktif) -> 'Data Cocok' / 'Ada Perbedaan' */
+  /* Retur: Ket yang berbunyi mis. "(ADA RETUR 99,000) LUNAS" -> nilai faktur yang sebenarnya ditagih = total faktur - retur.
+     Data Penjualan tidak bisa diubah, jadi selisih sebesar retur itu dianggap wajar (bukan anomali). */
+  function returAmt() {
+    for (var i = 0; i < arguments.length; i++) {
+      var m = String(arguments[i] || '').toUpperCase().match(/RETUR\D{0,12}?(\d[\d.,]*)/);
+      if (m) { var n = parseInt(m[1].replace(/[.,]/g, ''), 10); if (n > 0) return n; }
+    }
+    return 0;
+  }
   function cekData(total, u, lunas) {
     var tol = 1, pr = [];
     if (!u) return lunas ? { t: 'Ada Perbedaan', d: 'Status LUNAS, tetapi faktur ini tidak ditemukan di Uang Masuk' } : { t: 'Belum ada di Uang Masuk', d: '' };
@@ -6018,7 +6027,9 @@
       }
       if (!ket && bb) ket = bb.catatan || '';
       var lunas = !(sisa > 0);
-      var ck = cekData(total, u, lunas);
+      var retur = returAmt(ket, f.Ket, u && u.ket);
+      if (retur >= total) retur = 0;
+      var ck = cekData(total - retur, u, lunas);
       var hasM = false, hasR = false;
       lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
       var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
@@ -6039,7 +6050,7 @@
         pays: pays, fr: uAll ? uAll.rows.filter(function (q) { return q.foreign; }) : [], src: { umRows: uAll ? uAll.rows : [], um: u ? { tag: u.tag, paid: u.paid, lunas: u.lunas, pays: u.pays.slice() } : null,
           te: te ? { tag: umNum(te.tagihan) || total, paid: ttPaid(te), st: te.status } : null, tg: !!g }, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
         cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
-        lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket,
+        lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket, retur: retur,
         mk: monthKey(f.Tanggal) || '', bb: typeof bbSet !== 'undefined' && bbSet.has(fk),
         st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR'), cek: ck.t, cekD: ck.d });
     });
@@ -6156,7 +6167,7 @@
       a.push({ k: 'OVER', d: 'Total bayar Rp ' + rp(r.paid) + ' lebih besar dari tagihan Rp ' + rp(r.awal) + ' (lebih Rp ' + rp(r.paid - r.awal) + ')' });
     if (!hasDiff && r.lunas && r.paid < r.awal - tol)
       a.push({ k: 'LUNASKRG', d: 'Status LUNAS, tetapi total bayar Rp ' + rp(r.paid) + ' kurang dari tagihan Rp ' + rp(r.awal) + ' (selisih Rp ' + rp(r.awal - r.paid) + ')' });
-    if (Math.abs((r.awal || 0) - (r.tot || 0)) > tol)
+    if (Math.abs((r.awal || 0) - ((r.tot || 0) - (r.retur || 0))) > tol)
       a.push({ k: 'TAGBEDA', d: 'Tagihan awal Rp ' + rp(r.awal) + ' berbeda dari total faktur Penjualan Rp ' + rp(r.tot) });
     if (r.paid > tol && !r.p1)
       a.push({ k: 'NODETAIL', d: 'Ada pembayaran Rp ' + rp(r.paid) + ' tetapi rincian tanggal / nominal bayar tidak ditemukan' });
