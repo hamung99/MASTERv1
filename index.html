@@ -6690,7 +6690,7 @@
       '<div class="pt-lmr"><span style="font-size:.72rem;color:var(--cr-mute)">Isi cepat:</span>' +
       '<button type="button" class="pt-chip" data-lmc="Dipotong materai Rp ' + rp(r.sisa) + '">Materai</button>' +
       '<button type="button" class="pt-chip" data-lmc="Pembulatan / selisih kecil Rp ' + rp(r.sisa) + '">Pembulatan</button>' +
-      '<button type="button" class="pt-ok" id="ptLmOk" data-fk="' + pe(r.fk) + '">✔ Anggap Lunas &amp; Hapus dari Piutang AR</button></div></div></div>';
+      '<button type="button" class="pt-ok" id="ptLmOk" data-fk="' + pe(r.fk) + '">✔ Lunas Manual &amp; Hapus Dari Piutang AR</button></div></div></div>';
     h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN)</h4><div class="pt-kv">' +
       kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
       kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Ket', r.ket) + '</div></div>';
