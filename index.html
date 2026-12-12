@@ -490,9 +490,9 @@
       .tabs { flex-wrap:nowrap; flex:0 0 auto; }
       .right-controls { flex:1 1 auto; min-width:0; justify-content:flex-end; gap:.4rem; }
       .right-controls .search-box { flex:1 1 120px; width:auto; min-width:110px; max-width:250px; }
-      .right-controls .month-sel { flex:0 0 auto; max-width:140px; }
-      .right-controls .date-rng { flex:0 0 auto; gap:.2rem; }
-      .right-controls .date-rng input[type="date"] { width:128px; padding:.3rem .3rem; font-size:.8rem; }
+      .tabs .month-sel { flex:0 0 auto; max-width:140px; }
+      .tabs .date-rng { flex:0 0 auto; gap:.2rem; }
+      .tabs .date-rng input[type="date"] { width:128px; padding:.3rem .3rem; font-size:.8rem; }
       .right-controls select, .right-controls .menu-btn { flex:0 0 auto; }
     }
 
@@ -1232,15 +1232,21 @@
       <div class="tabs" id="tabs">
         <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
         <button type="button" class="tab um-btn active" data-tab="lengkap">Data Penjualan</button>
+        <select class="month-sel" id="monthFilter" title="Filter bulan"><option value="">Semua Bulan</option></select>
+        <div class="date-rng" id="dateRng">
+          <input type="date" id="dateFrom" title="Filter tanggal">
+          <input type="date" id="dateTo" style="display:none" tabindex="-1" aria-hidden="true">
+          <button type="button" class="dr-x" id="dateClear" title="Hapus filter tanggal">✕</button>
+        </div>
         <button type="button" class="um-btn btn-cyber btn-cash" id="tgTabBtnC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Cetak Tagihan Cash</span> <span class="tab-n" id="tgNC"></span></button>
         <button type="button" class="um-btn btn-cyber" id="tgTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg><span>Cetak Tagihan Tempo</span> <span class="tab-n" id="tgN"></span></button>
         <button type="button" class="um-btn btn-cyber btn-uang" id="umTabBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9.2c-.4-.8-1.4-1.3-2.8-1.3-1.6 0-2.6.8-2.6 1.9 0 2.7 5.4 1.4 5.4 4.1 0 1.2-1.1 2-2.8 2-1.4 0-2.5-.6-3-1.5M12 6.5v1.4M12 16.1v1.4"></path></svg><span>Uang Masuk</span> <span class="tab-n" id="umN"></span></button>
-        <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <button type="button" class="tab um-btn" data-tab="cari">🔍 Cari</button>
         <button type="button" class="tab um-btn" data-tab="silang">🔗 Cek Silang</button>
         <div class="tab-gear" id="tabGear">
-          <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Piutang (AR), Cek Cash, Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
+          <button type="button" class="um-btn" id="gearBtn" title="Menu lainnya: Pelacak Batal, Piutang (AR), Cek Cash, Belum Bayar, Cek Titip" aria-haspopup="true" aria-expanded="false">⚙ <span class="tab-n" id="gearN"></span></button>
           <div class="gear-dd" id="gearDd">
+          <button type="button" class="tab um-btn" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
           <button type="button" class="tab um-btn" data-tab="piutang">💳 Piutang (AR)</button>
           <button type="button" class="tab um-btn" data-tab="cekcash">💵 Cek Cash</button>
             <button type="button" class="um-btn" id="bbTabBtn">⏳ Belum Bayar <span class="tab-n" id="bbN"></span></button>
@@ -1250,12 +1256,6 @@
       </div>
       
       <div class="right-controls">
-        <select class="month-sel" id="monthFilter" title="Filter bulan"><option value="">Semua Bulan</option></select>
-        <div class="date-rng" id="dateRng">
-          <input type="date" id="dateFrom" title="Filter tanggal">
-          <input type="date" id="dateTo" style="display:none" tabindex="-1" aria-hidden="true">
-          <button type="button" class="dr-x" id="dateClear" title="Hapus filter tanggal">✕</button>
-        </div>
         <input type="search" class="search-box" id="globalSearch" placeholder="Cari produk / customer / faktur...">
         
         <div class="menu-wrap">
@@ -4961,19 +4961,19 @@
     /* ⚙ menu: buka/tutup, lencana jumlah, dan sorotan bila salah satu isinya sedang aktif */
     (function () {
       const gb = document.getElementById('gearBtn'), dd = document.getElementById('gearDd');
-      const bb = document.getElementById('bbTabBtn'), tt = document.getElementById('ttTabBtn'), pt = document.querySelector('#gearDd [data-tab="piutang"]'), cc = document.querySelector('#gearDd [data-tab="cekcash"]'), sl = document.querySelector('#gearDd [data-tab="silang"]');
+      const bb = document.getElementById('bbTabBtn'), tt = document.getElementById('ttTabBtn'), pt = document.querySelector('#gearDd [data-tab="piutang"]'), bt = document.querySelector('#gearDd [data-tab="batal"]'), cc = document.querySelector('#gearDd [data-tab="cekcash"]'), sl = document.querySelector('#gearDd [data-tab="silang"]');
       const close = () => { dd.classList.remove('open'); gb.setAttribute('aria-expanded', 'false'); };
       gb.addEventListener('click', e => { e.stopPropagation(); const o = dd.classList.toggle('open'); gb.setAttribute('aria-expanded', o); });
       dd.addEventListener('click', close);
       document.addEventListener('click', e => { if (!e.target.closest('#tabGear')) close(); });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
       function sync() {
-        gb.classList.toggle('active', bb.classList.contains('active') || tt.classList.contains('active') || (!!pt && pt.classList.contains('active')) || (!!cc && cc.classList.contains('active')) || (!!sl && sl.classList.contains('active')));
-        const n = (parseInt(document.getElementById('bbN').textContent, 10) || 0) + (parseInt(document.getElementById('ttN').textContent, 10) || 0);
+        gb.classList.toggle('active', bb.classList.contains('active') || tt.classList.contains('active') || (!!pt && pt.classList.contains('active')) || (!!bt && bt.classList.contains('active')) || (!!cc && cc.classList.contains('active')) || (!!sl && sl.classList.contains('active')));
+        const n = (parseInt(document.getElementById('bbN').textContent, 10) || 0) + (parseInt(document.getElementById('ttN').textContent, 10) || 0) + (parseInt(document.getElementById('batalN').textContent, 10) || 0);
         document.getElementById('gearN').textContent = n || '';
       }
       const mo = new MutationObserver(sync);
-      [bb, tt, pt, cc, sl].filter(Boolean).forEach(b => mo.observe(b, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }));
+      [bb, tt, pt, bt, cc, sl].filter(Boolean).forEach(b => mo.observe(b, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }));
       sync();
     })();
 
