@@ -1749,8 +1749,8 @@
               <li>Klik <b>✔ Isi Otomatis</b> bila ada faktur yang pembayarannya masih kosong (diisi bayar penuh Cash dengan keterangan LUNAS).</li>
               <li>Periksa dan koreksi angka atau keterangan langsung di tabel. Tombol ⇄ memindahkan faktur antara Cash dan Tempo, tombol ✕ menghapusnya dari laporan.</li>
               <li>Klik <b>🖨 Cetak</b> untuk mencetak (Excel ikut terunduh), atau <b>📥 Simpan Excel</b> untuk menyimpan saja.</li>
-              <li><b>📚 Arsip</b> menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat atau dicetak ulang. Pilih tanggalnya, lalu klik <b>📥 Simpan Excel</b> untuk mengunduh file Excel tanpa mencetak.</li>
-              <li><b>📤 Upload Bulan Lalu</b> (di Uang Masuk / dalam Arsip) memasukkan file Excel Laporan Uang Masuk bulan-bulan sebelumnya (1 sheet = 1 hari) ke Arsip. Boleh pilih beberapa file sekaligus. Salah upload? Pilih bulannya di Arsip lalu klik <b>🗑 Hapus Bulan</b>.</li>
+              <li>Tab Uang Masuk punya dua sub-tab: <b>📝 Laporan Aktif</b> (laporan hari ini) dan <b>📚 Arsip</b>. Arsip menyimpan laporan tanggal-tanggal sebelumnya untuk dilihat, dicetak ulang, atau diedit (✏️ Edit). Pilih tanggalnya, lalu klik <b>📥 Simpan Excel</b> untuk mengunduh file Excel tanpa mencetak.</li>
+              <li><b>📤 Upload Bulan Lalu</b> (di sub-tab Arsip) memasukkan file Excel Laporan Uang Masuk bulan-bulan sebelumnya (1 sheet = 1 hari) ke Arsip. Boleh pilih beberapa file sekaligus. Salah upload? Pilih bulannya di Arsip lalu klik <b>🗑 Hapus Bulan</b>.</li>
             </ol>
           </details>
 
@@ -1812,21 +1812,25 @@
       </div>
 
       <div class="tab-content" id="tab-uangmasuk">
+        <div class="pb-bar um-noprint" id="umSubBar" style="gap:8px">
+          <button type="button" class="um-btn active" id="umSubA" title="Laporan uang masuk hari ini (yang sedang dikerjakan)">📝 Laporan Aktif</button>
+          <button type="button" class="um-btn" id="umSubR" title="Lihat, cetak ulang, edit, upload bulan lalu, dan hapus bulan">📚 Arsip</button>
+        </div>
+        <div id="umArsipView" class="um-noprint" style="display:none"></div>
+        <div id="umAktif">
         <div class="pb-bar um-tools">
           <label>Tanggal laporan <input type="date" id="umDate" class="um-date"></label>
           <button type="button" class="pb-btn" id="umFill" title="Isi otomatis pembayaran penuh (Cash) + keterangan LUNAS untuk faktur yang pembayarannya masih kosong">✔ Isi Otomatis</button>
           <div class="um-right" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-left:auto;justify-content:flex-end">
             <button type="button" class="pb-btn" id="umExcel" title="Hanya menyimpan laporan ke file Excel, tanpa mencetak">📥 Simpan Excel</button>
             <button type="button" class="btn-cyber btn-print" id="umPrint" title="Cetak laporan dan otomatis mengunduh file Excel-nya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7" rx="1"></rect></svg><span>Cetak</span></button>
-            <button type="button" class="pb-btn" id="umArsip" title="Lihat / cetak ulang laporan uang masuk tanggal sebelumnya">📚 Arsip</button>
-            <button type="button" class="pb-btn" id="umUpload" title="Upload file Excel Laporan Uang Masuk bulan-bulan lalu (1 sheet = 1 hari) ke Arsip">📤 Upload Bulan Lalu</button>
-            <button type="button" class="pb-btn danger" id="umDelMon" title="Hapus semua arsip Uang Masuk pada satu bulan (mis. salah upload)">🗑 Hapus Bulan</button>
-            <input type="file" id="umUpFile" accept=".xlsx,.xls" multiple style="display:none">
             <button type="button" class="pb-btn danger" id="umClear">Kosongkan</button>
           </div>
           <div class="pb-info" id="umInfo"></div>
         </div>
         <div class="um-scroll"><div class="um-paper" id="umPaper"></div></div>
+        </div>
+        <input type="file" id="umUpFile" accept=".xlsx,.xls" multiple style="display:none">
       </div>
     </div>
     
@@ -5099,23 +5103,30 @@
     }
 
     function arClose() {
-      if (window.__arEditing && !confirm('Perubahan arsip belum disimpan. Tutup tanpa menyimpan?')) return;
+      if (window.__arEditing && !confirm('Perubahan arsip belum disimpan. Tutup tanpa menyimpan?')) return false;
       window.__arEditing = false;
       const m = document.getElementById('arModal'); if (m) m.remove(); document.removeEventListener('keydown', arEsc);
+      return true;
     }
     function arEsc(e) { if (e.key === 'Escape') arClose(); }
     async function arsipOpen(type, keepKey, focus) {
-      arClose();
+      const inline = type === 'um';
+      if (!arClose()) return;
+      if (inline && currentTab !== 'uangmasuk') document.getElementById('umTabBtn').click();
+      if (inline && umSub !== 'R') umSubSet('R', true);   /* dipanggil dari tab lain (Piutang / Cek Silang): pindah ke Uang Masuk > Arsip */
       const kind = type === 'tg' ? tgKind : '';
       let list = [];
       try { list = await arList(type, kind); } catch (e) { console.error(e); }
       list.sort((a, b) => b.rec.date.localeCompare(a.rec.date));
       const title = type === 'tg' ? 'Arsip Data Tagihan ' + (kind === 'T' ? 'Tempo' : 'Cash') : 'Arsip Uang Masuk';
       const m = document.createElement('div'); m.id = 'arModal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px';
-      m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(1250px,100%);height:min(92vh,100%);display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
+      m.style.cssText = inline ? 'display:block;padding:0'
+        : 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px';
+      m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;display:flex;flex-direction:column;' + (inline
+        ? 'width:100%;height:calc(100vh - 210px);min-height:440px;border:1px solid #ddd">'
+        : 'width:min(1250px,100%);height:min(92vh,100%);box-shadow:0 10px 40px rgba(0,0,0,.4)">') +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #ddd">' +
-        '<b style="font-size:1.05rem">📚 ' + title + '</b>' +
+        (inline ? '' : '<b style="font-size:1.05rem">📚 ' + title + '</b>') +
         '<select id="arSel" style="padding:5px;min-width:260px"></select>' +
         '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
         '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
@@ -5125,12 +5136,15 @@
           '<span style="display:inline-flex;gap:6px;align-items:center;border-left:1px solid #ddd;padding-left:8px"><select id="arMonSel" style="padding:5px;max-width:260px"></select>' +
           '<button type="button" class="pb-btn danger" id="arRemoveMon" title="Hapus SEMUA arsip pada bulan yang dipilih">🗑 Hapus Bulan</button></span>' : '') +
         '<span id="arInfo" style="color:#666;font-size:.85rem"></span>' +
-        '<button type="button" class="pb-btn" id="arCloseBtn" style="margin-left:auto">✕ Tutup</button></div>' +
+        (inline ? '</div>' : '<button type="button" class="pb-btn" id="arCloseBtn" style="margin-left:auto">✕ Tutup</button></div>') +
         '<div id="arBody" style="flex:1;overflow:auto;padding:14px;background:#fff"></div></div>';
-      document.body.appendChild(m);
-      document.addEventListener('keydown', arEsc);
-      m.addEventListener('click', e => { if (e.target === m) arClose(); });
-      document.getElementById('arCloseBtn').onclick = arClose;
+      if (inline) document.getElementById('umArsipView').appendChild(m);
+      else {
+        document.body.appendChild(m);
+        document.addEventListener('keydown', arEsc);
+        m.addEventListener('click', e => { if (e.target === m) arClose(); });
+        document.getElementById('arCloseBtn').onclick = arClose;
+      }
       const sel = document.getElementById('arSel'), body = document.getElementById('arBody'), info = document.getElementById('arInfo');
       const show = () => {
         const it = list.find(x => x.key === sel.value);
@@ -5300,7 +5314,22 @@
       };
     }
     document.getElementById('tgArsip')?.addEventListener('click', () => arsipOpen('tg'));
-    document.getElementById('umArsip').addEventListener('click', () => arsipOpen('um'));
+
+    /* ===== SUB TAB Uang Masuk: Laporan Aktif | Arsip ===== */
+    let umSub = 'A';
+    function umSubSet(s, skipRender) {
+      if (s === 'A' && umSub === 'R' && !arClose()) return;   /* ada edit arsip yang belum disimpan -> batal pindah */
+      umSub = s;
+      document.getElementById('umSubA').classList.toggle('active', s === 'A');
+      document.getElementById('umSubR').classList.toggle('active', s === 'R');
+      document.getElementById('umAktif').style.display = s === 'A' ? '' : 'none';
+      document.getElementById('umArsipView').style.display = s === 'R' ? '' : 'none';
+      if (s === 'R') { if (!skipRender) arsipOpen('um'); }
+      else { const v = document.getElementById('umArsipView'); v.innerHTML = ''; document.dispatchEvent(new Event('arsipclosed')); umRender(); }
+    }
+    document.getElementById('umSubA').addEventListener('click', () => umSubSet('A'));
+    document.getElementById('umSubR').addEventListener('click', () => { if (umSub !== 'R') umSubSet('R'); });
+    /* tombol 📚 Arsip kini jadi sub tab (umSubR) */
 
     /* ===== UPLOAD UANG MASUK BULAN LALU (Excel -> Arsip) & HAPUS ARSIP PER BULAN ===== */
     const umMonLbl = k => arMon[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
@@ -5432,7 +5461,7 @@
         document.body.appendChild(ov);
       });
     }
-    document.getElementById('umDelMon').addEventListener('click', async () => {
+    document.getElementById('umDelMon')?.addEventListener('click', async () => {
       let list = []; try { list = await arList('um'); } catch (e) { console.error(e); }
       const mm = new Map();
       list.forEach(x => { const k = x.rec.date.slice(0, 7), o = mm.get(k) || { d: 0, f: 0 }; o.d++; o.f += x.rec.items.length; mm.set(k, o); });
@@ -5457,7 +5486,7 @@
       });
       document.body.appendChild(ov);
     });
-    document.getElementById('umUpload').addEventListener('click', () => document.getElementById('umUpFile').click());
+    document.getElementById('umUpload')?.addEventListener('click', () => document.getElementById('umUpFile').click());
     document.getElementById('umUpFile').addEventListener('change', async e => {
       const files = Array.from(e.target.files || []); e.target.value = '';
       if (!files.length) return;
@@ -6150,6 +6179,7 @@
     if (arWas && !open && tabEl.classList.contains('active')) loadUM().then(function () { refresh(); });
     arWas = open;
   }).observe(document.body, { childList: true });
+  document.addEventListener('arsipclosed', function () { if (tabEl.classList.contains('active')) loadUM().then(function () { refresh(); }); });
   new MutationObserver(function () { document.body.classList.toggle('sl-on', tabEl.classList.contains('active')); })
     .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
 })();
