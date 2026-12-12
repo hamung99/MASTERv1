@@ -416,6 +416,17 @@
     .pb-bar select, .pb-btn { padding:.3rem .6rem; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text); font-size:.8rem; cursor:pointer; }
     .pb-btn:hover:not(:disabled) { background:#f0f0f0; }
     .pb-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .ar-dd { position:relative; display:inline-block; }
+    .ar-dd-menu { position:absolute; top:calc(100% + 4px); left:0; z-index:200; min-width:200px; background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:4px; }
+    .ar-dd-menu[hidden] { display:none; }
+    .ar-dd-menu button { display:block; width:100%; text-align:left; padding:.45rem .7rem; border:0; border-radius:6px; background:transparent; color:var(--text); font-size:.85rem; cursor:pointer; }
+    .ar-dd-menu button:hover:not(:disabled) { background:#f0f0f0; }
+    .ar-dd-menu button:disabled { opacity:.45; cursor:not-allowed; }
+    .ar-dd-menu hr { border:0; border-top:1px solid var(--border); margin:4px 0; }
+    .ar-dd-menu .ar-dd-danger { color:#c62828; font-weight:600; }
+    :root[data-theme="dark"] .ar-dd-menu { background:#161b22; }
+    :root[data-theme="dark"] .ar-dd-menu button:hover:not(:disabled) { background:#21262d; }
+    :root[data-theme="dark"] .ar-dd-menu .ar-dd-danger { color:#ff6b61; }
     .pb-btn.danger { background:#c62828; color:#fff; border-color:#c62828; }
     .pb-btn.danger:hover:not(:disabled) { background:#b71c1c; }
     .pb-info { color:var(--muted); font-size:.76rem; width:100%; line-height:1.5; }
@@ -5122,24 +5133,45 @@
       const m = document.createElement('div'); m.id = 'arModal';
       m.style.cssText = inline ? 'display:block;padding:0'
         : 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px';
-      m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;display:flex;flex-direction:column;' + (inline
+      m.innerHTML = '<div id="arBox" style="background:#fff;color:#000;border-radius:10px;display:flex;flex-direction:column;' + (inline
         ? 'width:100%;height:calc(100vh - 210px);min-height:440px;border:1px solid #ddd">'
         : 'width:min(1250px,100%);height:min(92vh,100%);box-shadow:0 10px 40px rgba(0,0,0,.4)">') +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #ddd">' +
         (inline ? '' : '<b style="font-size:1.05rem">📚 ' + title + '</b>') +
         '<select id="arSel" style="padding:5px;min-width:260px"></select>' +
-        '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
-        '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
-        '<button type="button" class="pb-btn danger" id="arRemove">Hapus arsip ini</button>' +
+        (inline
+          ? '<span class="ar-dd" id="arDd"><button type="button" class="pb-btn" id="arMenuBtn" title="Simpan Excel, Cetak, Upload, Hapus arsip">⋮ Aksi</button>' +
+            '<div class="ar-dd-menu" id="arMenu" hidden>' +
+            '<button type="button" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
+            '<button type="button" id="arPrint">🖨 Cetak</button>' +
+            '<button type="button" id="arUpload" title="Upload file Excel bulan-bulan lalu">📤 Upload Bulan Lalu</button>' +
+            '<hr><button type="button" id="arRemove" class="ar-dd-danger">🗑 Hapus arsip ini</button></div></span>'
+          : '<button type="button" class="pb-btn" id="arExcel" title="Simpan arsip tanggal ini ke file Excel, tanpa mencetak">📥 Simpan Excel</button>' +
+            '<button type="button" class="pb-btn" id="arPrint">🖨 Cetak</button>' +
+            '<button type="button" class="pb-btn danger" id="arRemove">Hapus arsip ini</button>') +
         (type === 'um' ? '<button type="button" class="pb-btn" id="arEdit" title="Koreksi data tanggal ini: no faktur, toko, alamat, nominal, dll">✏️ Edit</button>' +
-          '<button type="button" class="pb-btn" id="arUpload" title="Upload file Excel bulan-bulan lalu">📤 Upload Bulan Lalu</button>' +
           '<span style="display:inline-flex;gap:6px;align-items:center;border-left:1px solid #ddd;padding-left:8px"><select id="arMonSel" style="padding:5px;max-width:260px"></select>' +
           '<button type="button" class="pb-btn danger" id="arRemoveMon" title="Hapus SEMUA arsip pada bulan yang dipilih">🗑 Hapus Bulan</button></span>' : '') +
         '<span id="arInfo" style="color:#666;font-size:.85rem"></span>' +
         (inline ? '</div>' : '<button type="button" class="pb-btn" id="arCloseBtn" style="margin-left:auto">✕ Tutup</button></div>') +
         '<div id="arBody" style="flex:1;overflow:auto;padding:14px;background:#fff"></div></div>';
-      if (inline) document.getElementById('umArsipView').appendChild(m);
-      else {
+      if (inline) {
+        document.getElementById('umArsipView').appendChild(m);
+        /* tinggi kotak Arsip = sisa layar di bawah posisinya (pas sampai dasar, tanpa celah menggantung) */
+        const arFit = () => {
+          const bx = document.getElementById('arBox'); if (!bx) { window.removeEventListener('resize', arFit); return; }
+          const top = bx.getBoundingClientRect().top;
+          bx.style.height = Math.max(440, Math.floor(window.innerHeight - top - 12)) + 'px';
+        };
+        arFit(); requestAnimationFrame(arFit); setTimeout(arFit, 150);
+        window.addEventListener('resize', arFit);
+        /* dropdown ⋮ Aksi */
+        const arMb = document.getElementById('arMenuBtn'), arMn = document.getElementById('arMenu');
+        arMb.onclick = e => { e.stopPropagation(); arMn.hidden = !arMn.hidden; };
+        arMn.addEventListener('click', () => { arMn.hidden = true; });
+        const arDdOut = e => { if (!document.getElementById('arMenu')) { document.removeEventListener('click', arDdOut); return; } if (!e.target.closest('#arDd')) document.getElementById('arMenu').hidden = true; };
+        document.addEventListener('click', arDdOut);
+      } else {
         document.body.appendChild(m);
         document.addEventListener('keydown', arEsc);
         m.addEventListener('click', e => { if (e.target === m) arClose(); });
@@ -5208,7 +5240,7 @@
         const aeNum = v => parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0;
         const aeTot = x => aeNum(x.mc) + aeNum(x.mt) + aeNum(x.rc) + aeNum(x.rt);
         let aeWork = null, aeRec = null;
-        const aeLock = on => ['arSel', 'arMonSel', 'arExcel', 'arPrint', 'arRemove', 'arRemoveMon', 'arUpload', 'arEdit'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on || (id === 'arSel' && !list.length); });
+        const aeLock = on => ['arSel', 'arMonSel', 'arMenuBtn', 'arExcel', 'arPrint', 'arRemove', 'arRemoveMon', 'arUpload', 'arEdit'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = on || (id === 'arSel' && !list.length); });
         const aeRow = (x, i) => '<tr data-r="' + i + '"><td style="text-align:center;padding:4px">' + (i + 1) + '</td>' + AE_COLS.map(c => {
           if (c[3] === 's') return '<td><select data-i="' + i + '" data-f="tab"><option value="T"' + (x.tab === 'T' ? ' selected' : '') + '>Tempo</option><option value="D"' + (x.tab !== 'T' ? ' selected' : '') + '>Dropping</option></select></td>';
           return '<td><input class="' + (c[3] || '') + '" data-i="' + i + '" data-f="' + c[0] + '" ' + (c[3] === 'n' ? 'inputmode="numeric" value="' + umEsc(umFmt(x[c[0]])) : 'value="' + umEsc(x[c[0]])) + '"></td>';
