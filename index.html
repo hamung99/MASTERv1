@@ -1527,7 +1527,7 @@
               <select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BBTITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option><option value="ANOMALI">⚠ Anomali</option></select>
             </label>
             <label class="cr-f">UMUR
-              <select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">Lewat ≥ 1 bulan</option></select>
+              <select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select>
             </label>
             <div class="cr-f">BULAN FAKTUR
               <div class="ms-wrap" id="ptMonW">
@@ -6477,22 +6477,29 @@
 </script>
 <script>
 /* ===== TAB PIUTANG (AR): satu baris = satu faktur Tempo yang belum lunas.
-   Kolom: Tgl Faktur, Tgl JT, OD (hari lewat jatuh tempo), Sales, No. Faktur, K Produk, Total Faktur, Customer, Alamat,
+   Kolom: Tgl Faktur, Tgl JT, OD (hari sejak tanggal faktur), Sales, No. Faktur, K Produk, Total Faktur, Customer, Alamat,
    Pembayaran (Tgl Bayar 1, Nominal, Sisa, Tgl Bayar 2, Nominal, Sisa, Tgl Bayar 3, Nominal, Sisa), Status, Ket, Kd Customer.
    Sisa piutang = Cek Titip (bila ada) -> selain itu: tagihan - total pembayaran di Uang Masuk (arsip + aktif) / Data Tagihan.
-   OD dihitung dari Tgl Tempo (Tgl Faktur + 13 hari). Warna Tgl JT / OD: kuning muda = sudah jatuh tempo, merah = lewat 1 bulan (30 hari) atau lebih. */
+   OD = hari sejak TANGGAL FAKTUR (sama dengan PJvsUM / piutang.html). Warna Tgl JT / OD: kuning muda = sudah jatuh tempo (OD < 30 hari), merah = OD 30 hari atau lebih. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var tabEl = $('tab-piutang'); if (!tabEl) return;
   var LIM = 300, lim = LIM;
   var anomView = [], umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = null;
-  var BK = ['Belum jatuh tempo', 'Lewat JT 0–29 hari', 'Lewat ≥ 1 bulan'], monTouched = false, monSel = new Set(), monKeys = [];
+  var BK = ['Belum jatuh tempo', 'Lewat JT, OD < 1 bulan', 'OD ≥ 1 bulan'], monTouched = false, monSel = new Set(), monKeys = [];
 
   function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
   function cell(n) { return n ? rp(n) : ''; }
   function monLabel(k) { var p = k.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
-  function bucket(l) { return (l == null || l < 0) ? 0 : (l < 30 ? 1 : 2); }
+  /* OD = hari sejak TANGGAL FAKTUR; l = hari lewat jatuh tempo. Kelompok: 0 belum JT, 1 lewat JT & OD < 30, 2 OD >= 30 (dihitung dari tgl faktur) */
+  function odFaktur(tgl) {
+    var m = String(tgl || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return '';
+    var y = +m[3]; if (y < 100) y += 2000;
+    var n = new Date(), v = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(y, +m[2] - 1, +m[1])) / 86400000);
+    return v < 0 ? 0 : v;
+  }
+  function bucket(l, od) { return (l == null || l < 0) ? 0 : (od !== '' && od >= 30 ? 2 : 1); }
   function dmy(iso) { return (typeof ttIsoToDmy === 'function') ? ttIsoToDmy(iso) : (iso || ''); }
 
   /* ===== LUNAS MANUAL: sisa faktur dianggap lunas (mis. selisih bea materai Rp 10.000). Disimpan permanen di IndexedDB,
@@ -6653,7 +6660,7 @@
       var hasM = false, hasR = false;
       lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
       var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
-      var l = lunas ? null : tjLewat(f);
+      var l = lunas ? null : tjLewat(f), od = odFaktur(f.Tanggal);
       var p1 = pays[0] || null, p2 = null, p3 = null, s1 = '', s2 = '', s3 = '';
       if (p1) {
         if (pays.length === 1) { s1 = sisa; }
@@ -6668,7 +6675,7 @@
       }
       out.push({ fk: fk, tot: total,
         pays: pays, fr: uAll ? uAll.rows.filter(function (q) { return q.foreign; }) : [], src: { umRows: uAll ? uAll.rows : [], um: u ? { tag: u.tag, paid: u.paid, lunas: u.lunas, pays: u.pays.slice() } : null,
-          te: te ? { tag: umNum(te.tagihan) || total, paid: ttPaid(te), st: te.status } : null, tg: !!g }, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
+          te: te ? { tag: umNum(te.tagihan) || total, paid: ttPaid(te), st: te.status } : null, tg: !!g }, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, od: od, b: bucket(l, od), awal: awal, paid: paid, sisa: sisa,
         cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
         lunas: lunas, kat: kat, p1: p1, p2: p2, p3: p3, s1: s1, s2: s2, s3: s3, np: pays.length, ket: ket, retur: retur,
         mk: monthKey(f.Tanggal) || '', bb: typeof bbSet !== 'undefined' && bbSet.has(fk),
@@ -6711,15 +6718,20 @@
       if (ag === '0' && r.b !== 0) return false;
       if (ag === '1' && r.b === 0) return false;
       if (ag === '2' && r.b !== 2) return false;
+      if (ag === '3' && r.b !== 1) return false;
       if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
       return true;
     });
-    rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
+    rows.sort(function (a, b) { return ((b.lunas || b.od === '') ? -999 : b.od) - ((a.lunas || a.od === '') ? -999 : a.od) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
     return rows;
   }
 
   function stTxt(r) { return r.st; }
-  function jtCls(r) { var k = (window.tjKelas && !r.lunas) ? window.tjKelas(r.tempo) : { cls: '', tip: '' }; var m = k.cls === 'tj-merah' ? 'r' : (k.cls ? 'y' : ''); return { jt: m ? ' pt-jt-' + m : '', od: m ? ' pt-od-' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' }; }
+  function jtCls(r) {
+    var k = (window.tjKelas && !r.lunas) ? window.tjKelas(r.tempo) : { cls: '', tip: '' };
+    /* sudah lewat JT -> kuning; merah bila OD (hari sejak tgl faktur) >= 30 */
+    if (k.cls) { var big = r.od !== '' && r.od >= 30; k = { cls: big ? 'tj-merah' : 'tj-kuning', tip: (big ? 'OD ' + r.od + ' hari sejak faktur (≥ 1 bulan)' : 'OD ' + r.od + ' hari') + ' · lewat jatuh tempo ' + (r.lewat || 0) + ' hari' }; }
+    var m = k.cls === 'tj-merah' ? 'r' : (k.cls ? 'y' : ''); return { jt: m ? ' pt-jt-' + m : '', od: m ? ' pt-od-' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' }; }
 
   function render() {
     var rows = view = filtered();
@@ -6737,11 +6749,11 @@
     renderAnom(rows);
     renderSaran(rows);
     if (!rows.length) { bar.innerHTML = '<div class="cr-empty">' + (stv === 'LUNAS' ? 'Belum ada faktur Tempo berstatus Lunas yang cocok.' : stv === 'ANOMALI' ? 'Tidak ada faktur anomali yang cocok.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
-    var h = '<table class="pt-tbl"><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari lewat jatuh tempo">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
+    var h = '<table class="pt-tbl"><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari sejak tanggal faktur">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
       '<th rowspan="2">Status</th><th colspan="9">Pembayaran</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
       '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
     rows.slice(0, lim).forEach(function (r) {
-      var j = jtCls(r), od = (r.lewat != null && r.lewat > 0) ? r.lewat : (r.lewat === 0 ? 0 : '');
+      var j = jtCls(r), od = r.od;
       var t3tip = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dan seterusnya dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
       h += '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
         '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
@@ -6985,7 +6997,7 @@
       '<button type="button" class="pt-chip" data-lmc="Potongan / diskon Rp ' + rp(r.sisa) + '">Potongan</button>' +
       '<button type="button" class="pt-ok" id="ptLmOk" data-fk="' + pe(r.fk) + '">✔ Lunas Manual &amp; Hapus Dari Piutang AR</button></div></div></div>';
     h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN)</h4><div class="pt-kv">' +
-      kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
+      kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('OD (hari sejak faktur)', r.od !== '' ? r.od + ' hari' : '-') + kv('Hari lewat JT', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
       kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Status', r.st) + kv('Ket', r.ket) + '</div></div>';
     h += '<div class="pt-ms"><h4>ANGKA</h4><div class="pt-am"><div><span>Total Faktur (Penjualan)</span><b>' + rp(r.tot) + '</b></div><div><span>Tagihan Awal</span><b>' + rp(r.awal) + '</b></div>' +
       '<div><span>Total Bayar (dihitung)</span><b>' + rp(r.paid) + '</b></div><div class="rd"><span>Sisa Piutang</span><b>' + rp(r.sisa) + '</b></div></div></div>';
@@ -7083,7 +7095,7 @@
     var A = [['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Status', 'Pembayaran', '', '', '', '', '', '', '', '', 'Ket', 'Kd Customer', 'Detail Ket / Catatan'],
              ['', '', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', 'Tgl Bayar 3', 'Nominal', 'Sisa', '', '', '']];
     view.forEach(function (r) {
-      A.push([r.tgl, r.tempo, r.lewat != null && r.lewat >= 0 ? r.lewat : '', r.sales, r.no, r.kat, r.awal, r.cust, r.alamat, stTxt(r),
+      A.push([r.tgl, r.tempo, r.od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat, stTxt(r),
         r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '', r.p3 ? dmy(r.p3.tgl) : '', r.p3 ? r.p3.bayar : '', r.p3 ? r.s3 : '', r.cek, r.kd, ((r.cekD || '') + (r.ket ? (r.cekD ? ' | ' : '') + 'Catatan: ' + r.ket : ''))]);
     });
     var ws = XLSX.utils.aoa_to_sheet(A), mg = [{ s: { r: 0, c: 10 }, e: { r: 0, c: 18 } }];
