@@ -1487,6 +1487,7 @@
               <span class="cr-inwrap"><input type="text" id="slQ" autocomplete="off" placeholder="Opsional: nama toko / no faktur"></span>
             </label>
             <button type="button" class="cr-btn" id="slReset">✕ Reset</button>
+            <button type="button" class="cr-btn" id="slDiff" title="Tampilkan faktur yang total fakturnya tidak sama dengan uang masuknya (belum bayar / kurang / lebih)">⚖ Selisih</button>
             <button type="button" class="cr-btn" id="slXls" title="Simpan tabel yang sedang tampil ke Excel (lengkap dengan judul dan total)">⬇ Excel</button>
           </div>
           <div class="cr-info">
@@ -6301,6 +6302,46 @@
       box.remove(); arsipOpen('um', null, { fk: fk, date: date, sug: sug });
     });
   }
+
+  /* ===== SELISIH: per faktur yang sedang tampil di kiri, bandingkan Total Faktur vs total Uang Masuk (semua tanggal bayar) ===== */
+  function slDiffRows() {
+    var paid = new Map();
+    umAll.forEach(function (q) {
+      var it = q.it, a = (Number(it.mc) || 0) + (Number(it.rc) || 0) + (Number(it.mt) || 0) + (Number(it.rt) || 0);
+      var o = paid.get(it.fk); if (!o) { o = { sum: 0, n: 0, dates: [] }; paid.set(it.fk, o); }
+      o.sum += a; o.n++; o.dates.push(ddmm(q.date) + ' (' + fmt(a) + ')');
+    });
+    var rows = [], totF = 0, totP = 0;
+    vJ.forEach(function (x) {
+      var tot = Number(totalFaktur(x.fk, x.lines)) || 0, o = paid.get(x.fk) || { sum: 0, n: 0, dates: [] };
+      totF += tot; totP += o.sum;
+      var d = Math.round(tot - o.sum);
+      if (d !== 0) rows.push({ x: x, tot: tot, paid: o.sum, n: o.n, dates: o.dates, d: d });
+    });
+    rows.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+    return { rows: rows, totF: totF, totP: totP };
+  }
+  function slShowDiff() {
+    var r = slDiffRows(), old = $('slCandBox'); if (old) old.remove();
+    var kurang = 0, lebih = 0, belum = 0, nBelum = 0, nKurang = 0, nLebih = 0;
+    r.rows.forEach(function (q) { if (q.paid === 0) { belum += q.d; nBelum++; } else if (q.d > 0) { kurang += q.d; nKurang++; } else { lebih += q.d; nLebih++; } });
+    var h = '<div class="slc-card"><div class="slc-hd">⚖ Selisih Faktur vs Uang Masuk<button type="button" class="slc-x" data-a="x">✕</button></div>' +
+      '<div class="slc-row">Total Faktur <b>Rp ' + fmt(r.totF) + '</b> − Uang Masuk (milik faktur yang tampil) <b>Rp ' + fmt(r.totP) + '</b> = <b>Rp ' + fmt(Math.round(r.totF - r.totP)) + '</b></div>' +
+      '<div class="slc-row">• Belum ada uang masuk sama sekali: <b>' + nBelum + '</b> faktur · Rp <b>' + fmt(belum) + '</b><br>• Dibayar kurang: <b>' + nKurang + '</b> faktur · Rp <b>' + fmt(kurang) + '</b><br>• Dibayar lebih: <b>' + nLebih + '</b> faktur · Rp <b>' + fmt(lebih) + '</b></div>';
+    if (!r.rows.length) h += '<div class="slc-ok">✓ Semua faktur yang tampil nominalnya sama dengan uang masuknya.</div>';
+    else {
+      h += '<table><thead><tr><th>Tgl</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Total Faktur</th><th>Uang Masuk</th><th>Selisih</th><th>Keterangan</th></tr></thead><tbody>';
+      r.rows.forEach(function (q) {
+        var f = q.x.f, ket = q.paid === 0 ? '<b style="color:#b91c1c">Belum bayar</b>' : q.d > 0 ? '<b style="color:#b45309">Kurang bayar</b>' : '<b style="color:#1d4ed8">Lebih bayar</b>';
+        h += '<tr><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="r">' + fmt(q.tot) + '</td><td class="r">' + fmt(q.paid) + '</td><td class="r"><b>' + fmt(q.d) + '</b></td><td class="slc-w">' + ket + (q.n ? ' · ' + q.n + ' baris bayar: ' + pe(q.dates.join(', ')) : '') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '<div class="slc-ft"><button type="button" class="pb-btn" data-a="x">Tutup</button></div></div>';
+    var box = document.createElement('div'); box.id = 'slCandBox'; box.className = 'slc-ov'; box.innerHTML = h; document.body.appendChild(box);
+    box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('[data-a="x"]')) box.remove(); });
+  }
+  $('slDiff').addEventListener('click', slShowDiff);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = $('slCandBox'); if (b) b.remove(); } });
 
   window.silangRender = function () {
