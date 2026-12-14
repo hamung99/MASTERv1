@@ -941,6 +941,25 @@
     #tab-silang .sl-foot b { font-variant-numeric: tabular-nums; }
     #tab-silang .sl-foot .sl-big { margin-left: auto; color: #1d4ed8; }
     :root[data-theme="dark"] #tab-silang .sl-foot .sl-big { color: #93c5fd; }
+    .slc-ov { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 14px; }
+    .slc-card { background: #fff; color: #111; border-radius: 10px; max-width: 860px; width: 100%; max-height: 86vh; overflow: auto; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.35); font-size: .84rem; }
+    :root[data-theme="dark"] .slc-card { background: #1e232b; color: #e5e7eb; }
+    .slc-hd { font-weight: 800; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .slc-x { border: 0; background: none; font-size: 1.1rem; cursor: pointer; color: inherit; }
+    .slc-row { margin-bottom: 8px; }
+    .slc-ok { padding: 6px 8px; background: #ecfdf5; border: 1px solid #86efac; border-radius: 6px; color: #166534; margin-bottom: 8px; }
+    .slc-bad { padding: 6px 8px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; color: #991b1b; margin-bottom: 8px; }
+    :root[data-theme="dark"] .slc-ok { background: #0f2a1c; color: #86efac; }
+    :root[data-theme="dark"] .slc-bad { background: #2a1414; color: #fca5a5; }
+    .slc-t { font-weight: 700; margin: 6px 0; }
+    .slc-card table { width: 100%; border-collapse: collapse; }
+    .slc-card th, .slc-card td { border: 1px solid #d1d5db; padding: 4px 6px; text-align: left; }
+    :root[data-theme="dark"] .slc-card th, :root[data-theme="dark"] .slc-card td { border-color: #3b4350; }
+    .slc-card .c { text-align: center; } .slc-card .r { text-align: right; }
+    .slc-w { font-size: .74rem; color: #555; } :root[data-theme="dark"] .slc-w { color: #9ca3af; }
+    .slc-top { display: inline-block; padding: 0 6px; border-radius: 8px; background: #fde68a; color: #92400e; font-size: .66rem; font-weight: 700; }
+    .slc-none { padding: 10px; color: #777; }
+    .slc-ft { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
     #tab-silang tr.sl-clk { cursor: pointer; }
     #tab-silang tr.sl-orph td { background: #fff1f1 !important; }
     :root[data-theme="dark"] #tab-silang tr.sl-orph td { background: #2a1414 !important; }
@@ -6217,8 +6236,72 @@
     var mo = e.target.closest('.cr-more');
     if (mo) { if (mo.dataset.p === 'J') { limJ += LIM; renderJ(); } else { limU += LIM; renderU(); } return; }
     var tr = e.target.closest('tr.sl-clk');
-    if (tr) arsipOpen('um', null, { fk: tr.getAttribute('data-fk'), date: tr.getAttribute('data-date'), sug: '' });
+    if (tr) slShowCand(tr.getAttribute('data-fk'), tr.getAttribute('data-date'));
   });
+
+  /* ===== PANEL SARAN: klik baris Uang Masuk -> tampilkan dulu faktur penjualan yang kemungkinan dimaksud.
+     Arsip (mode edit) baru dibuka setelah memilih tombol di panel. ===== */
+  var STOPW = /^(TOKO|TK|UD|CV|PT|WARUNG|WR|DEPOT|KIOS|MINI|MARKET|MINIMARKET|SWALAYAN|DAN|&)$/;
+  function nameTok(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2 && !STOPW.test(w); }); }
+  function ddmmyyyyISO(t) { var m = String(t || '').match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (!m) return ''; var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  function hamming(a, b) { if (a.length !== b.length) return 99; var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; }
+  function slCandidates(it, payIso) {
+    var amt = (Number(it.mc) || 0) + (Number(it.rc) || 0) + (Number(it.mt) || 0) + (Number(it.rt) || 0);
+    var tk = nameTok(it.toko), tglFk = ddmmyyyyISO(it.tgl), typed = String(it.noFaktur || it.fk || '').toUpperCase().replace(/\s/g, '');
+    var out = [];
+    byFk.forEach(function (lines, fk) {
+      if (batalMap[fk]) return;
+      var f = lines[0], sc = 0, why = [];
+      var ct = nameTok(f.Customer), common = tk.filter(function (w) { return ct.indexOf(w) >= 0; }).length;
+      var nameOk = tk.length && common === tk.length && ct.length === tk.length, namePart = tk.length && common > 0;
+      if (nameOk) { sc += 4; why.push('Nama toko sama'); } else if (namePart) { sc += 2; why.push('Nama toko mirip'); }
+      var tot = Number(totalFaktur(fk, lines)) || 0;
+      if (amt && tot && Math.abs(tot - amt) < 1) { sc += 3; why.push('Nominal sama dengan total faktur'); }
+      if (tglFk && dateKey(f.Tanggal) === tglFk) { sc += 2; why.push('Tgl faktur sama'); }
+      var h = hamming(typed, fk);
+      if (h <= 3) { sc += h === 0 ? 0 : 2; if (h) why.push('No. faktur mirip (' + h + ' digit beda)'); }
+      var fIso = dateKey(f.Tanggal) || '';
+      if (fIso && payIso && payIso < fIso) { sc -= 5; }
+      var has = umFkSet.has(fk);
+      if (!has) { sc += 1; why.push('Belum punya uang masuk'); } else { why.push('Sudah punya uang masuk lain'); }
+      if (!namePart && !(amt && tot && Math.abs(tot - amt) < 1 && h <= 3)) return;
+      if (sc < 3) return;
+      out.push({ fk: fk, no: String(f['No. Faktur'] || '').trim(), f: f, tot: tot, sc: sc, why: why, has: has });
+    });
+    out.sort(function (a, b) { return b.sc - a.sc; });
+    return out.slice(0, 6);
+  }
+  function slShowCand(fk, date) {
+    var x = umAll.filter(function (q) { return q.it.fk === fk && String(q.date).slice(0, 10) === date; })[0];
+    if (!x) { arsipOpen('um', null, { fk: fk, date: date, sug: '' }); return; }
+    var it = x.it, amt = (Number(it.mc) || 0) + (Number(it.rc) || 0) + (Number(it.mt) || 0) + (Number(it.rt) || 0);
+    var exist = byFk.get(it.fk), cands = slCandidates(it, date).filter(function (c) { return c.fk !== it.fk; });
+    var old = $('slCandBox'); if (old) old.remove();
+    var h = '<div class="slc-card"><div class="slc-hd">🔎 Cek No. Faktur Uang Masuk<button type="button" class="slc-x" data-a="x">✕</button></div>' +
+      '<div class="slc-row"><b>Baris ini:</b> tgl bayar ' + pe(ddmm(x.date)) + ' · faktur diketik <b>' + pe(it.noFaktur || it.fk) + '</b> · ' + pe(it.toko) + (it.alamat ? ' (' + pe(it.alamat) + ')' : '') + ' · Rp ' + fmt(amt) + '</div>' +
+      (exist ? '<div class="slc-ok">No. faktur ini ADA di Data Penjualan a.n. <b>' + pe(exist[0].Customer) + '</b>' + (nameTok(exist[0].Customer).filter(function (w) { return nameTok(it.toko).indexOf(w) >= 0; }).length ? ' — nama cocok, kemungkinan tidak salah.' : ' — <b>nama berbeda dengan Uang Masuk</b>, kemungkinan salah ketik.') + '</div>'
+             : '<div class="slc-bad">No. faktur ini <b>TIDAK ADA</b> di Data Penjualan (salah ketik).</div>') +
+      '<div class="slc-t">Kemungkinan no. faktur yang benar:</div>';
+    if (!cands.length) h += '<div class="slc-none">Tidak ada faktur yang cukup mirip (nama toko / nominal / tanggal). Cari manual di tabel kiri, atau lanjut ke Arsip.</div>';
+    else {
+      h += '<table><thead><tr><th>No. Faktur</th><th>Tgl</th><th>Customer</th><th>Total</th><th>Alasan</th><th></th></tr></thead><tbody>';
+      cands.forEach(function (c, i) {
+        h += '<tr><td class="c"><b>' + pe(c.no) + '</b>' + (i === 0 ? ' <span class="slc-top">paling mungkin</span>' : '') + '</td><td class="c">' + pe(c.f.Tanggal) + '</td><td>' + pe(c.f.Customer) + '</td><td class="r">' + fmt(c.tot) + '</td><td class="slc-w">' + pe(c.why.join(' · ')) + '</td>' +
+          '<td class="c"><button type="button" class="pb-btn" data-a="use" data-i="' + i + '">✏️ Pakai ini</button></td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '<div class="slc-ft"><button type="button" class="pb-btn" data-a="arsip">Buka Arsip tanpa saran</button><button type="button" class="pb-btn" data-a="x">Tutup</button></div></div>';
+    var box = document.createElement('div'); box.id = 'slCandBox'; box.className = 'slc-ov'; box.innerHTML = h; document.body.appendChild(box);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]'), a = b ? b.getAttribute('data-a') : (e.target === box ? 'x' : '');
+      if (!a) return;
+      if (a === 'x') { box.remove(); return; }
+      var sug = a === 'use' ? cands[+b.getAttribute('data-i')].no : '';
+      box.remove(); arsipOpen('um', null, { fk: fk, date: date, sug: sug });
+    });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = $('slCandBox'); if (b) b.remove(); } });
 
   window.silangRender = function () {
     fillSelects(); refresh();
