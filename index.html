@@ -6303,43 +6303,97 @@
     });
   }
 
-  /* ===== SELISIH: per faktur yang sedang tampil di kiri, bandingkan Total Faktur vs total Uang Masuk (semua tanggal bayar) ===== */
+  /* ===== SELISIH: per faktur yang sedang tampil di kiri, bandingkan Total Faktur vs total Uang Masuk (semua tanggal bayar).
+     Faktur yang sudah ditandai "Lunas Manual" (data yang sama dengan tab Piutang AR, mis. dipotong materai) dipisah dari selisih. ===== */
+  var SL_LM_DB = 'pjlunasmanual-v1' + DB_SFX, SL_LM_ST = 'pjlunasmanual-data', slLm = new Map();
+  function slLmRead() {
+    return new Promise(function (ok) {
+      try {
+        var q = indexedDB.open(SL_LM_DB, 1);
+        q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(SL_LM_ST)) q.result.createObjectStore(SL_LM_ST); };
+        q.onerror = function () { ok(null); };
+        q.onsuccess = function () {
+          var db = q.result;
+          try { var r = db.transaction(SL_LM_ST, 'readonly').objectStore(SL_LM_ST).get('latest');
+            r.onsuccess = function () { db.close(); ok(r.result && Array.isArray(r.result.items) ? r.result.items : []); };
+            r.onerror = function () { db.close(); ok(null); };
+          } catch (e) { db.close(); ok(null); }
+        };
+      } catch (e) { ok(null); }
+    });
+  }
+  /* tandai lunas manual (format sama dengan tab Piutang AR) */
+  async function slLmAdd(q, cat) {
+    var items = await slLmRead(); if (items == null) { pbToast('Gagal membaca data Lunas Manual — tidak disimpan'); return false; }
+    var f = q.x.f, last = ''; q.dates.forEach(function () {});
+    items = items.filter(function (x) { return x.fk !== q.x.fk; });
+    items.push({ fk: q.x.fk, no: String(f['No. Faktur'] || '').trim(), tgl: String(f.Tanggal || ''), cust: f.Customer, kd: f['Kd Customer'] || f.Kd || '', alamat: f.Alamat, sales: f.Sales, awal: q.tot, paid: q.paid, sisa: q.d, catatan: cat, lunasTgl: q.lastIso || '', at: new Date().toISOString() });
+    return new Promise(function (ok) {
+      var o = indexedDB.open(SL_LM_DB, 1);
+      o.onerror = function () { ok(false); };
+      o.onsuccess = function () {
+        var db = o.result;
+        try {
+          var tx = db.transaction(SL_LM_ST, 'readwrite'); tx.objectStore(SL_LM_ST).put({ items: items }, 'latest');
+          tx.oncomplete = function () { db.close(); try { var bc = new BroadcastChannel(BC_NAME); bc.postMessage('lunasmanual'); bc.close(); } catch (e) {} ok(true); };
+          tx.onerror = tx.onabort = function () { db.close(); ok(false); };
+        } catch (e) { db.close(); ok(false); }
+      };
+    });
+  }
   function slDiffRows() {
     var paid = new Map();
     umAll.forEach(function (q) {
       var it = q.it, a = (Number(it.mc) || 0) + (Number(it.rc) || 0) + (Number(it.mt) || 0) + (Number(it.rt) || 0);
-      var o = paid.get(it.fk); if (!o) { o = { sum: 0, n: 0, dates: [] }; paid.set(it.fk, o); }
-      o.sum += a; o.n++; o.dates.push(ddmm(q.date) + ' (' + fmt(a) + ')');
+      var o = paid.get(it.fk); if (!o) { o = { sum: 0, n: 0, dates: [], last: '' }; paid.set(it.fk, o); }
+      o.sum += a; o.n++; o.dates.push(ddmm(q.date) + ' (' + fmt(a) + ')'); var d = String(q.date).slice(0, 10); if (a && d > o.last) o.last = d;
     });
-    var rows = [], totF = 0, totP = 0;
+    var rows = [], man = [], totF = 0, totP = 0;
     vJ.forEach(function (x) {
-      var tot = Number(totalFaktur(x.fk, x.lines)) || 0, o = paid.get(x.fk) || { sum: 0, n: 0, dates: [] };
+      var tot = Number(totalFaktur(x.fk, x.lines)) || 0, o = paid.get(x.fk) || { sum: 0, n: 0, dates: [], last: '' };
       totF += tot; totP += o.sum;
       var d = Math.round(tot - o.sum);
-      if (d !== 0) rows.push({ x: x, tot: tot, paid: o.sum, n: o.n, dates: o.dates, d: d });
+      if (d === 0) return;
+      var r = { x: x, tot: tot, paid: o.sum, n: o.n, dates: o.dates, d: d, lastIso: o.last };
+      if (slLm.has(x.fk)) { r.cat = slLm.get(x.fk).catatan || ''; man.push(r); } else rows.push(r);
     });
     rows.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
-    return { rows: rows, totF: totF, totP: totP };
+    return { rows: rows, man: man, totF: totF, totP: totP };
   }
-  function slShowDiff() {
+  async function slShowDiff() {
+    var items = await slLmRead(); slLm = new Map(); (items || []).forEach(function (x) { slLm.set(x.fk, x); });
     var r = slDiffRows(), old = $('slCandBox'); if (old) old.remove();
-    var kurang = 0, lebih = 0, belum = 0, nBelum = 0, nKurang = 0, nLebih = 0;
+    var kurang = 0, lebih = 0, belum = 0, nBelum = 0, nKurang = 0, nLebih = 0, manSum = 0;
     r.rows.forEach(function (q) { if (q.paid === 0) { belum += q.d; nBelum++; } else if (q.d > 0) { kurang += q.d; nKurang++; } else { lebih += q.d; nLebih++; } });
+    r.man.forEach(function (q) { manSum += q.d; });
     var h = '<div class="slc-card"><div class="slc-hd">⚖ Selisih Faktur vs Uang Masuk<button type="button" class="slc-x" data-a="x">✕</button></div>' +
       '<div class="slc-row">Total Faktur <b>Rp ' + fmt(r.totF) + '</b> − Uang Masuk (milik faktur yang tampil) <b>Rp ' + fmt(r.totP) + '</b> = <b>Rp ' + fmt(Math.round(r.totF - r.totP)) + '</b></div>' +
-      '<div class="slc-row">• Belum ada uang masuk sama sekali: <b>' + nBelum + '</b> faktur · Rp <b>' + fmt(belum) + '</b><br>• Dibayar kurang: <b>' + nKurang + '</b> faktur · Rp <b>' + fmt(kurang) + '</b><br>• Dibayar lebih: <b>' + nLebih + '</b> faktur · Rp <b>' + fmt(lebih) + '</b></div>';
-    if (!r.rows.length) h += '<div class="slc-ok">✓ Semua faktur yang tampil nominalnya sama dengan uang masuknya.</div>';
-    else {
-      h += '<table><thead><tr><th>Tgl</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Total Faktur</th><th>Uang Masuk</th><th>Selisih</th><th>Keterangan</th></tr></thead><tbody>';
-      r.rows.forEach(function (q) {
-        var f = q.x.f, ket = q.paid === 0 ? '<b style="color:#b91c1c">Belum bayar</b>' : q.d > 0 ? '<b style="color:#b45309">Kurang bayar</b>' : '<b style="color:#1d4ed8">Lebih bayar</b>';
-        h += '<tr><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="r">' + fmt(q.tot) + '</td><td class="r">' + fmt(q.paid) + '</td><td class="r"><b>' + fmt(q.d) + '</b></td><td class="slc-w">' + ket + (q.n ? ' · ' + q.n + ' baris bayar: ' + pe(q.dates.join(', ')) : '') + '</td></tr>';
+      '<div class="slc-row">• Belum ada uang masuk sama sekali: <b>' + nBelum + '</b> faktur · Rp <b>' + fmt(belum) + '</b><br>• Dibayar kurang: <b>' + nKurang + '</b> faktur · Rp <b>' + fmt(kurang) + '</b><br>• Dibayar lebih: <b>' + nLebih + '</b> faktur · Rp <b>' + fmt(lebih) + '</b>' +
+      (r.man.length ? '<br>• Sudah dianggap <b>Lunas Manual</b> (materai/pembulatan): <b>' + r.man.length + '</b> faktur · Rp <b>' + fmt(manSum) + '</b>' : '') + '</div>';
+    function tbl(list, withBtn) {
+      var t = '<table><thead><tr><th>Tgl</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Total Faktur</th><th>Uang Masuk</th><th>Selisih</th><th>Keterangan</th>' + (withBtn ? '<th></th>' : '') + '</tr></thead><tbody>';
+      list.forEach(function (q, i) {
+        var f = q.x.f, ket = q.cat != null ? '<b style="color:#15803d">✔ Lunas manual</b>' + (q.cat ? ': ' + pe(q.cat) : '') : q.paid === 0 ? '<b style="color:#b91c1c">Belum bayar</b>' : q.d > 0 ? '<b style="color:#b45309">Kurang bayar</b>' : '<b style="color:#1d4ed8">Lebih bayar</b>';
+        t += '<tr><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="r">' + fmt(q.tot) + '</td><td class="r">' + fmt(q.paid) + '</td><td class="r"><b>' + fmt(q.d) + '</b></td><td class="slc-w">' + ket + (q.n ? ' · ' + q.n + ' baris bayar: ' + pe(q.dates.join(', ')) : '') + '</td>' +
+          (withBtn ? '<td class="c">' + (q.d > 0 && q.paid > 0 ? '<button type="button" class="pb-btn" data-a="lm" data-i="' + i + '" title="Anggap lunas (mis. dipotong materai). Sama dengan Lunas Manual di tab Piutang AR">✔ Lunas</button>' : '') + '</td>' : '') + '</tr>';
       });
-      h += '</tbody></table>';
+      return t + '</tbody></table>';
     }
+    if (!r.rows.length) h += '<div class="slc-ok">✓ Tidak ada selisih yang tersisa pada faktur yang tampil.</div>';
+    else h += tbl(r.rows, true) + '<div style="font-size:.72rem;color:#777;margin-top:6px">Tombol <b>✔ Lunas</b> dipakai bila selisihnya memang bukan utang (mis. dipotong materai Rp 10.000). Data uang masuk tidak diubah; faktur ditandai Lunas Manual dan hilang dari Piutang AR (bisa dibatalkan di tab Piutang AR lewat tombol Lunas Manual).</div>';
+    if (r.man.length) h += '<div class="slc-t" style="margin-top:12px">Sudah ditandai Lunas Manual</div>' + tbl(r.man, false);
     h += '<div class="slc-ft"><button type="button" class="pb-btn" data-a="x">Tutup</button></div></div>';
     var box = document.createElement('div'); box.id = 'slCandBox'; box.className = 'slc-ov'; box.innerHTML = h; document.body.appendChild(box);
-    box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('[data-a="x"]')) box.remove(); });
+    box.addEventListener('click', async function (e) {
+      if (e.target === box || e.target.closest('[data-a="x"]')) { box.remove(); return; }
+      var b = e.target.closest('[data-a="lm"]'); if (!b) return;
+      var q = r.rows[+b.getAttribute('data-i')], f = q.x.f;
+      var cat = 'Dipotong materai Rp ' + fmt(q.d);
+      if (!confirm('Anggap faktur ' + f['No. Faktur'] + ' (' + f.Customer + ') LUNAS?\n\nSisa Rp ' + fmt(q.d) + ' dianggap lunas.\nCatatan: ' + cat + '\n\n(Bisa dibatalkan lewat tombol "Lunas Manual" di tab Piutang AR)')) return;
+      b.disabled = true;
+      if (await slLmAdd(q, cat)) { pbToast('✔ Faktur ' + f['No. Faktur'] + ' ditandai lunas manual'); slShowDiff(); }
+      else { b.disabled = false; pbToast('Gagal menyimpan Lunas Manual'); }
+    });
   }
   $('slDiff').addEventListener('click', slShowDiff);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = $('slCandBox'); if (b) b.remove(); } });
