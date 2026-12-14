@@ -958,6 +958,7 @@
     .slc-card .c { text-align: center; } .slc-card .r { text-align: right; }
     .slc-w { font-size: .74rem; color: #555; } :root[data-theme="dark"] .slc-w { color: #9ca3af; }
     .slc-top { display: inline-block; padding: 0 6px; border-radius: 8px; background: #fde68a; color: #92400e; font-size: .66rem; font-weight: 700; }
+    .slc-kt { cursor: pointer; text-decoration: underline dotted; } .slc-kt:hover { background: rgba(59,130,246,.10); }
     .slc-none { padding: 10px; color: #777; }
     .slc-ft { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
     #tab-silang tr.sl-clk { cursor: pointer; }
@@ -6360,6 +6361,65 @@
     rows.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
     return { rows: rows, man: man, totF: totF, totP: totP };
   }
+  /* ===== MODAL RINCIAN FAKTUR (dibuka dengan klik kolom Keterangan di panel Selisih) ===== */
+  function slShowFakturDetail(q) {
+    if (!q) return;
+    var f = q.x.f, fk = q.x.fk, old = $('slDetBox'); if (old) old.remove();
+    var rowsU = umAll.filter(function (y) { return y.it.fk === fk; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    var tk = nameTok(f.Customer);
+    var other = umAll.filter(function (y) {
+      if (y.it.fk === fk) return false;
+      var t2 = nameTok(y.it.toko); return tk.length && t2.length === tk.length && tk.every(function (w) { return t2.indexOf(w) >= 0; });
+    }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 10);
+    var sumC = 0, sumT = 0;
+    function line(y, edit) {
+      var it = y.it, c = (Number(it.mc) || 0) + (Number(it.rc) || 0), t = (Number(it.mt) || 0) + (Number(it.rt) || 0);
+      if (edit) { sumC += c; sumT += t; }
+      return '<tr><td class="c">' + pe(ddmm(y.date)) + '</td><td class="c">' + pe(it.tgl) + '</td><td class="c">' + pe(it.noFaktur || it.fk) + '</td><td class="c">' + ketBadge(it.ket) + '</td><td>' + pe(it.toko) + '</td><td>' + pe(it.alamat) + '</td><td class="c">' + pe(it.sales) + '</td><td class="r">' + fmt(c || '') + '</td><td class="r">' + fmt(t || '') + '</td>' +
+        '<td class="c"><button type="button" class="pb-btn" data-a="ed" data-fk="' + pe(it.fk) + '" data-date="' + pe(String(y.date).slice(0, 10)) + '">✏️ Edit</button></td></tr>';
+    }
+    var head = '<table><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Cash</th><th>Transfer</th><th></th></tr></thead><tbody>';
+    var h = '<div class="slc-card"><div class="slc-hd">📄 Rincian Faktur ' + pe(f['No. Faktur']) + '<button type="button" class="slc-x" data-a="x">✕</button></div>' +
+      '<div class="slc-row"><b>' + pe(f.Customer) + '</b> · ' + pe(f.Alamat) + ' · Sales ' + pe(f.Sales) + ' · Tgl faktur ' + pe(f.Tanggal) + ' · ' + pe(f.Pembayaran) + '</div>' +
+      '<div class="slc-row">Total Faktur <b>Rp ' + fmt(q.tot) + '</b> · Uang Masuk <b>Rp ' + fmt(q.paid) + '</b> · Selisih <b>Rp ' + fmt(q.d) + '</b></div>' +
+      '<div class="slc-t">Data Uang Masuk dengan no. faktur ini (' + rowsU.length + ')</div>' +
+      (rowsU.length ? head + rowsU.map(function (y) { return line(y, true); }).join('') + '</tbody><tfoot><tr><td colspan="7" class="r"><b>TOTAL</b></td><td class="r"><b>' + fmt(sumC) + '</b></td><td class="r"><b>' + fmt(sumT) + '</b></td><td></td></tr></tfoot></table>' : '<div class="slc-none">Tidak ada baris Uang Masuk dengan no. faktur ini.</div>') +
+      '<div class="slc-t" style="margin-top:12px">Uang Masuk lain atas nama toko yang sama (no. faktur berbeda)' + (other.length ? ' — siapa tahu salah ketik no. faktur' : '') + '</div>' +
+      (other.length ? head + other.map(function (y) { return line(y, false); }).join('') + '</tbody></table>' : '<div class="slc-none">Tidak ada.</div>') +
+      '<div class="slc-ft"><button type="button" class="pb-btn" data-a="x">Tutup</button></div></div>';
+    var box = document.createElement('div'); box.id = 'slDetBox'; box.className = 'slc-ov'; box.style.zIndex = 10000; box.innerHTML = h; document.body.appendChild(box);
+    box.addEventListener('click', function (e) {
+      if (e.target === box || e.target.closest('[data-a="x"]')) { box.remove(); return; }
+      var b = e.target.closest('[data-a="ed"]'); if (!b) return;
+      box.remove(); var m = $('slCandBox'); if (m) m.remove();
+      arsipOpen('um', null, { fk: b.getAttribute('data-fk'), date: b.getAttribute('data-date'), sug: '' });
+    });
+  }
+  /* ===== MODAL CATATAN LUNAS MANUAL: alasan dipilih / diketik sendiri (materai, retur, potongan, dll) ===== */
+  function slAskCat(q) {
+    return new Promise(function (ok) {
+      var f = q.x.f, n = fmt(q.d), old = $('slCatBox'); if (old) old.remove();
+      var chips = ['Dipotong materai Rp ' + n, 'Retur barang (qty berkurang) Rp ' + n, 'Potongan / diskon Rp ' + n, 'Pembulatan / selisih kecil Rp ' + n];
+      var h = '<div class="slc-card" style="max-width:520px"><div class="slc-hd">✔ Anggap Lunas<button type="button" class="slc-x" data-a="x">✕</button></div>' +
+        '<div class="slc-row">Faktur <b>' + pe(f['No. Faktur']) + '</b> — ' + pe(f.Customer) + '<br>Total Rp ' + fmt(q.tot) + ' · Uang Masuk Rp ' + fmt(q.paid) + ' · Selisih <b>Rp ' + n + '</b> dianggap lunas.</div>' +
+        '<div class="slc-t">Alasan selisih (wajib diisi):</div>' +
+        '<textarea id="slCatTxt" maxlength="300" rows="3" style="width:100%;box-sizing:border-box;padding:6px;border:1px solid #9ca3af;border-radius:6px;font:inherit;background:transparent;color:inherit" placeholder="Pilih isi cepat di bawah, atau ketik sendiri. Mis: Retur 5 pcs, qty diterima 5 dari pesanan 10"></textarea>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><span style="font-size:.72rem;color:#777">Isi cepat:</span>' +
+        chips.map(function (c) { return '<button type="button" class="pb-btn" data-a="chip" data-c="' + pe(c) + '">' + pe(c.replace(/ Rp .*$/, '')) + '</button>'; }).join('') + '</div>' +
+        '<div style="font-size:.72rem;color:#777;margin-top:8px">Data Uang Masuk tidak diubah. Bisa dibatalkan lewat tombol Lunas Manual di tab Piutang AR.</div>' +
+        '<div class="slc-ft"><button type="button" class="pb-btn" data-a="x">Batal</button><button type="button" class="pb-btn um-send" data-a="ok">✔ Simpan Lunas Manual</button></div></div>';
+      var box = document.createElement('div'); box.id = 'slCatBox'; box.className = 'slc-ov'; box.style.zIndex = 10001; box.innerHTML = h; document.body.appendChild(box);
+      var ta = box.querySelector('#slCatTxt'); ta.focus();
+      function done(v) { box.remove(); ok(v); }
+      box.addEventListener('click', function (e) {
+        if (e.target === box) { done(null); return; }
+        var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a');
+        if (a === 'x') done(null);
+        else if (a === 'chip') { ta.value = b.getAttribute('data-c'); ta.focus(); }
+        else if (a === 'ok') { var v = ta.value.trim(); if (!v) { pbToast('Isi dulu alasan selisihnya'); ta.focus(); return; } done(v); }
+      });
+    });
+  }
   async function slShowDiff() {
     var items = await slLmRead(); slLm = new Map(); (items || []).forEach(function (x) { slLm.set(x.fk, x); });
     var r = slDiffRows(), old = $('slCandBox'); if (old) old.remove();
@@ -6369,34 +6429,35 @@
     var h = '<div class="slc-card"><div class="slc-hd">⚖ Selisih Faktur vs Uang Masuk<button type="button" class="slc-x" data-a="x">✕</button></div>' +
       '<div class="slc-row">Total Faktur <b>Rp ' + fmt(r.totF) + '</b> − Uang Masuk (milik faktur yang tampil) <b>Rp ' + fmt(r.totP) + '</b> = <b>Rp ' + fmt(Math.round(r.totF - r.totP)) + '</b></div>' +
       '<div class="slc-row">• Belum ada uang masuk sama sekali: <b>' + nBelum + '</b> faktur · Rp <b>' + fmt(belum) + '</b><br>• Dibayar kurang: <b>' + nKurang + '</b> faktur · Rp <b>' + fmt(kurang) + '</b><br>• Dibayar lebih: <b>' + nLebih + '</b> faktur · Rp <b>' + fmt(lebih) + '</b>' +
-      (r.man.length ? '<br>• Sudah dianggap <b>Lunas Manual</b> (materai/pembulatan): <b>' + r.man.length + '</b> faktur · Rp <b>' + fmt(manSum) + '</b>' : '') + '</div>';
+      (r.man.length ? '<br>• Sudah dianggap <b>Lunas Manual</b> (materai / retur / potongan / pembulatan): <b>' + r.man.length + '</b> faktur · Rp <b>' + fmt(manSum) + '</b>' : '') + '</div>';
     function tbl(list, withBtn) {
       var t = '<table><thead><tr><th>Tgl</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Total Faktur</th><th>Uang Masuk</th><th>Selisih</th><th>Keterangan</th>' + (withBtn ? '<th></th>' : '') + '</tr></thead><tbody>';
       list.forEach(function (q, i) {
         var f = q.x.f, ket = q.cat != null ? '<b style="color:#15803d">✔ Lunas manual</b>' + (q.cat ? ': ' + pe(q.cat) : '') : q.paid === 0 ? '<b style="color:#b91c1c">Belum bayar</b>' : q.d > 0 ? '<b style="color:#b45309">Kurang bayar</b>' : '<b style="color:#1d4ed8">Lebih bayar</b>';
-        t += '<tr><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="r">' + fmt(q.tot) + '</td><td class="r">' + fmt(q.paid) + '</td><td class="r"><b>' + fmt(q.d) + '</b></td><td class="slc-w">' + ket + (q.n ? ' · ' + q.n + ' baris bayar: ' + pe(q.dates.join(', ')) : '') + '</td>' +
-          (withBtn ? '<td class="c">' + (q.d > 0 && q.paid > 0 ? '<button type="button" class="pb-btn" data-a="lm" data-i="' + i + '" title="Anggap lunas (mis. dipotong materai). Sama dengan Lunas Manual di tab Piutang AR">✔ Lunas</button>' : '') + '</td>' : '') + '</tr>';
+        t += '<tr><td class="c">' + pe(f.Tanggal) + '</td><td class="c">' + pe(f['No. Faktur']) + '</td><td>' + pe(f.Customer) + '</td><td class="c">' + pe(f.Sales) + '</td><td class="r">' + fmt(q.tot) + '</td><td class="r">' + fmt(q.paid) + '</td><td class="r"><b>' + fmt(q.d) + '</b></td><td class="slc-w slc-kt" data-g="' + (withBtn ? 'r' : 'm') + '" data-i="' + i + '" title="Klik untuk melihat rincian data faktur ini">' + ket + (q.n ? ' · ' + q.n + ' baris bayar: ' + pe(q.dates.join(', ')) : '') + '</td>' +
+          (withBtn ? '<td class="c">' + (q.d > 0 && q.paid > 0 ? '<button type="button" class="pb-btn" data-a="lm" data-i="' + i + '" title="Anggap lunas (materai / retur / potongan, dll). Sama dengan Lunas Manual di tab Piutang AR">✔ Lunas</button>' : '') + '</td>' : '') + '</tr>';
       });
       return t + '</tbody></table>';
     }
     if (!r.rows.length) h += '<div class="slc-ok">✓ Tidak ada selisih yang tersisa pada faktur yang tampil.</div>';
-    else h += tbl(r.rows, true) + '<div style="font-size:.72rem;color:#777;margin-top:6px">Tombol <b>✔ Lunas</b> dipakai bila selisihnya memang bukan utang (mis. dipotong materai Rp 10.000). Data uang masuk tidak diubah; faktur ditandai Lunas Manual dan hilang dari Piutang AR (bisa dibatalkan di tab Piutang AR lewat tombol Lunas Manual).</div>';
+    else h += tbl(r.rows, true) + '<div style="font-size:.72rem;color:#777;margin-top:6px">Tombol <b>✔ Lunas</b> dipakai bila selisihnya memang bukan utang (mis. materai, retur barang, potongan, atau pembulatan); alasannya Anda isi sendiri. Data uang masuk tidak diubah; faktur ditandai Lunas Manual dan hilang dari Piutang AR (bisa dibatalkan di tab Piutang AR lewat tombol Lunas Manual).</div>';
     if (r.man.length) h += '<div class="slc-t" style="margin-top:12px">Sudah ditandai Lunas Manual</div>' + tbl(r.man, false);
     h += '<div class="slc-ft"><button type="button" class="pb-btn" data-a="x">Tutup</button></div></div>';
     var box = document.createElement('div'); box.id = 'slCandBox'; box.className = 'slc-ov'; box.innerHTML = h; document.body.appendChild(box);
     box.addEventListener('click', async function (e) {
       if (e.target === box || e.target.closest('[data-a="x"]')) { box.remove(); return; }
+      var kt = e.target.closest('.slc-kt');
+      if (kt) { slShowFakturDetail((kt.getAttribute('data-g') === 'm' ? r.man : r.rows)[+kt.getAttribute('data-i')]); return; }
       var b = e.target.closest('[data-a="lm"]'); if (!b) return;
       var q = r.rows[+b.getAttribute('data-i')], f = q.x.f;
-      var cat = 'Dipotong materai Rp ' + fmt(q.d);
-      if (!confirm('Anggap faktur ' + f['No. Faktur'] + ' (' + f.Customer + ') LUNAS?\n\nSisa Rp ' + fmt(q.d) + ' dianggap lunas.\nCatatan: ' + cat + '\n\n(Bisa dibatalkan lewat tombol "Lunas Manual" di tab Piutang AR)')) return;
+      var cat = await slAskCat(q); if (!cat) return;
       b.disabled = true;
       if (await slLmAdd(q, cat)) { pbToast('✔ Faktur ' + f['No. Faktur'] + ' ditandai lunas manual'); slShowDiff(); }
       else { b.disabled = false; pbToast('Gagal menyimpan Lunas Manual'); }
     });
   }
   $('slDiff').addEventListener('click', slShowDiff);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = $('slCandBox'); if (b) b.remove(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var b = $('slCatBox') || $('slDetBox') || $('slCandBox'); if (b) b.remove(); } });
 
   window.silangRender = function () {
     fillSelects(); refresh();
@@ -6914,12 +6975,14 @@
     if (!r) return;
     var an = anomOf(r), sc = r.src || {}, kv = function (l, v) { return '<div><span>' + l + '</span><b>' + (v === '' || v == null ? '-' : pe(v)) + '</b></div>'; };
     var h = '<div class="pt-mh"><h3>Faktur ' + pe(r.no) + ' — ' + pe(r.cust) + '</h3><button type="button" id="ptMx" title="Tutup (Esc)">✕</button></div>';
-    if (!r.lunas) h += '<div class="pt-ms"><h4>AKSI — ANGGAP LUNAS</h4><div class="pt-lm"><p>Dipakai bila sisa <b>Rp ' + rp(r.sisa) + '</b> bukan utang sebenarnya (mis. dipotong materai, pembulatan, selisih kecil yang sudah disepakati). ' +
+    if (!r.lunas) h += '<div class="pt-ms"><h4>AKSI — ANGGAP LUNAS</h4><div class="pt-lm"><p>Dipakai bila sisa <b>Rp ' + rp(r.sisa) + '</b> bukan utang sebenarnya (mis. dipotong materai, retur barang, potongan, pembulatan, atau selisih kecil yang sudah disepakati). ' +
       'Faktur akan <b>hilang dari Piutang AR</b>. Bisa dibatalkan kapan saja lewat tombol <b>✔ Lunas Manual</b>.</p>' +
       '<textarea id="ptLmCat" maxlength="300" placeholder="Catatan keterangan (wajib), mis: Dipotong materai Rp 10.000"></textarea>' +
       '<div class="pt-lmr"><span style="font-size:.72rem;color:var(--cr-mute)">Isi cepat:</span>' +
       '<button type="button" class="pt-chip" data-lmc="Dipotong materai Rp ' + rp(r.sisa) + '">Materai</button>' +
       '<button type="button" class="pt-chip" data-lmc="Pembulatan / selisih kecil Rp ' + rp(r.sisa) + '">Pembulatan</button>' +
+      '<button type="button" class="pt-chip" data-lmc="Retur barang (qty berkurang) Rp ' + rp(r.sisa) + '">Retur</button>' +
+      '<button type="button" class="pt-chip" data-lmc="Potongan / diskon Rp ' + rp(r.sisa) + '">Potongan</button>' +
       '<button type="button" class="pt-ok" id="ptLmOk" data-fk="' + pe(r.fk) + '">✔ Lunas Manual &amp; Hapus Dari Piutang AR</button></div></div></div>';
     h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN)</h4><div class="pt-kv">' +
       kv('Tgl Faktur', r.tgl) + kv('Tgl Jatuh Tempo', r.tempo) + kv('Hari lewat JT (OD)', r.lewat != null && r.lewat > 0 ? r.lewat + ' hari' : (r.lunas ? '-' : '0')) +
