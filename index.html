@@ -1228,6 +1228,26 @@
     #tab-piutang .pt-lm .pt-ok { margin-left: auto; height: 34px; padding: 0 16px; border: 0; border-radius: 6px; background: #16a34a; color: #fff; font-weight: 700; font-size: .84rem; cursor: pointer; }
     #tab-piutang .pt-lm .pt-ok:hover { filter: brightness(1.08); }
     #tab-piutang .pt-lm .pt-ok:disabled { opacity: .6; cursor: default; }
+    /* filter bar Cek Cash: versi tipis/ringkas */
+    #tab-cekcash .cr-wrap { padding: 6px 10px 8px; }
+    #tab-cekcash .cr-bar { gap: 6px 8px; }
+    #tab-cekcash .cr-bar .cr-f { font-size: .6rem; gap: 1px; letter-spacing: .02em; }
+    #tab-cekcash .cr-bar .cr-f input, #tab-cekcash .cr-bar .cr-f select { height: 26px; font-size: .76rem; padding: 0 7px; }
+    #tab-cekcash .cr-bar .cr-f select { min-width: 100px; }
+    #tab-cekcash .cr-bar .cr-inwrap input { padding-right: 24px; }
+    #tab-cekcash .cr-bar .cr-btn { height: 26px; padding: 0 10px; font-size: .74rem; font-weight: 500; }
+    #tab-cekcash .cr-bar .cr-grow { flex: 1 1 200px; min-width: 160px; }
+    /* filter bar Piutang AR: versi tipis/ringkas */
+    #tab-piutang .cr-wrap { padding: 6px 10px 8px; }
+    #tab-piutang .cr-bar { gap: 6px 8px; }
+    #tab-piutang .cr-bar .cr-f { font-size: .6rem; gap: 1px; letter-spacing: .02em; }
+    #tab-piutang .cr-bar .cr-f input, #tab-piutang .cr-bar .cr-f select { height: 26px; font-size: .76rem; padding: 0 7px; }
+    #tab-piutang .cr-bar .cr-f select { min-width: 100px; }
+    #tab-piutang .cr-bar .cr-inwrap input { padding-right: 24px; }
+    #tab-piutang .cr-bar .cr-btn { height: 26px; padding: 0 10px; font-size: .74rem; font-weight: 500; }
+    #tab-piutang .cr-bar .ms-btn { height: 26px; min-width: 120px; font-size: .76rem; padding: 0 7px; }
+    #tab-piutang .cr-bar .cr-btn .pt-lmn { min-width: 16px; line-height: 16px; font-size: .64rem; padding: 0 5px; margin-left: 4px; }
+    #tab-piutang .cr-bar .cr-grow { flex: 1 1 200px; min-width: 160px; }
     #tab-piutang .cr-btn .pt-lmn { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: #16a34a; color: #fff; font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
     #tab-piutang .pt-lmx { border: 1px solid var(--cr-line); background: var(--cr-card); color: var(--cr-text); border-radius: 6px; height: 28px; padding: 0 10px; cursor: pointer; font-size: .76rem; }
     #tab-piutang .pt-lmx:hover { border-color: #ef4444; color: #b91c1c; }
@@ -6426,8 +6446,8 @@
     s.value = m.has(cs) ? cs : '';
     var ks = Array.from(new Set(recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
     monKeys = ks;
-    if (!monTouched && ks.length) monSel = new Set([ks[0]]);    /* pertama kali dibuka: langsung tampilkan bulan terkini */
-    else monSel = new Set(Array.from(monSel).filter(function (k) { return ks.indexOf(k) >= 0; }));   /* kosong = Semua Bulan */
+    /* pertama kali dibuka: Semua Bulan (tidak ada centang); pilihan user dipertahankan */
+    monSel = new Set(Array.from(monSel).filter(function (k) { return ks.indexOf(k) >= 0; }));   /* kosong = Semua Bulan */
     drawMon();
   }
 
