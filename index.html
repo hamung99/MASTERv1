@@ -2834,7 +2834,7 @@
         html += '<td class="col-alamat">' + (show ? pe(r.Alamat) : '') + '</td>';
         html += '<td class="center' + (show ? ' ln' : '') + '">' + (show ? kat : '') + '</td>';
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + (isPin ? ' tf-titip' : '') + '"' + (isPin ? ' title="Sudah ada titip (Cek Titip), sisa belum lunas"' : '') + '>' + totTxt + '</td>';
-        html += '<td class="center">' + (show ? pe(r.Pembayaran) : '') + '</td>';
+        html += '<td class="center">' + (show ? pe(r.Pembayaran) + (r._payOri ? ' <span title="Semula ' + pe(r._payOri) + ', diubah manual" style="color:#2563eb;font-weight:700">↻</span>' : '') : '') + '</td>';
         html += '<td class="col-produk ln">' + pe(r.Produk) + '</td>';
         html += '<td class="center ln">' + formatNum(ibQ(r)) + '</td>';
         html += '<td class="center ln">' + pe(r.Satuan) + '</td>';
@@ -2962,6 +2962,39 @@
         });
       } finally { db.close(); }
     }
+    /* ===================== UBAH PEMBAYARAN CASH -> TEMPO PER FAKTUR (disimpan permanen, terpisah dari file Excel) ===================== */
+    const PY_DB = 'pjbayar-v1' + DB_SFX, PY_ST = 'pjbayar-data';
+    let payMap = {};             /* kunci faktur -> { from, to, at } */
+    function pyOpen() {
+      return new Promise((ok, no) => {
+        const q = indexedDB.open(PY_DB, 1);
+        q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(PY_ST)) q.result.createObjectStore(PY_ST); };
+        q.onsuccess = () => { const db = q.result; db.onversionchange = () => db.close(); ok(db); };
+        q.onerror = () => no(q.error);
+      });
+    }
+    async function pyLoad() {
+      try {
+        const db = await pyOpen();
+        const v = await new Promise((ok, no) => {
+          const r = db.transaction(PY_ST, 'readonly').objectStore(PY_ST).get('latest');
+          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+        });
+        db.close();
+        payMap = (v && v.items) || {};
+      } catch (e) { console.error('Gagal memuat ubah pembayaran:', e); }
+    }
+    async function pySave() {
+      const db = await pyOpen();
+      try {
+        await new Promise((ok, no) => {
+          const tx = db.transaction(PY_ST, 'readwrite');
+          tx.objectStore(PY_ST).put({ items: payMap }, 'latest');
+          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+        });
+      } finally { db.close(); }
+      try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage('penjualan'); bc.close(); } catch (e) {}
+    }
     /* ===================== BATAL PER FAKTUR / PER ITEM (modal di Data Penjualan) ===================== */
     /* Item yang dibatalkan dibuat bernilai 0 (Total & Jumlah) pada salinan baris, sehingga semua tab,
        Tagihan dan Uang Masuk otomatis memakai angka yang sudah dikurangi. Nilai asli disimpan di _ibT / _ibJ. */
@@ -3013,6 +3046,12 @@
     }
     function ibApplyState() {
       allData = allData.map(r => {
+        /* Ubah pembayaran Cash -> Tempo (override per faktur; nilai asli disimpan di _payOri) */
+        const pfk = fkey(r), po = pfk && payMap[pfk];
+        if (po && !r._payOri) {
+          const nowT = /^tempo$/i.test(String(r.Pembayaran || '').trim()), wantT = /^tempo$/i.test(String(po.to || 'Tempo'));
+          if (nowT !== wantT) r = Object.assign({}, r, { _payOri: r.Pembayaran || 'Cash', Pembayaran: wantT ? 'Tempo' : 'Cash' });
+        } else if (!po && r._payOri) { r = Object.assign({}, r, { Pembayaran: r._payOri }); delete r._payOri; }
         const ik = r._ik; if (!ik) return r;
         const want = !!itemBatal[ik];
         if (want && !r._ib) return Object.assign({}, r, { _ib: true, _ibT: r.Total, _ibJ: r.Jumlah, Total: 0, Jumlah: 0 });
@@ -3064,6 +3103,7 @@
       const draw = () => {
         const cur = allData.filter(r => fkey(r) === fk);
         if (!cur.length) { ibClose(); return; }
+        const fc = cur[0];   /* baris pertama TERBARU (Pembayaran bisa berubah setelah modal dibuka) */
         const tNow = cur.reduce((a, r) => a + (Number(r.Total) || 0), 0), tOri = cur.reduce((a, r) => a + (Number(ibT(r)) || 0), 0);
         const canSel = r => r._ik && !r._pair;
         const selCancel = cur.filter(r => canSel(r) && !r._ib && sel.has(r._ik)), selRestore = cur.filter(r => canSel(r) && r._ib && sel.has(r._ik));
@@ -3085,8 +3125,12 @@
         m.innerHTML = '<div style="background:#fff;color:#000;border-radius:10px;width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4)">' +
           '<div style="padding:12px 16px;border-bottom:1px solid #ddd"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:1.05rem">Faktur ' + pe(f['No. Faktur']) + '</b><button type="button" id="ibX" class="pb-btn" style="margin-left:auto">✕ Tutup</button></div>' +
           '<div style="margin-top:8px;font-size:.88rem;line-height:1.5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px">' +
-            '<span>' + pe(f.Tanggal) + '</span><span><b>' + pe(f.Customer) + '</b></span><span>' + pe(f.Alamat) + '</span><span>Sales: ' + pe(f.Sales) + '</span><span>' + pe(f.Pembayaran) + '</span>' +
-            (tglTempoOf(f) ? '<span>JT: <b>' + pe(tglTempoOf(f)) + '</b></span>' : '') + '</div>' +
+            '<span>' + pe(f.Tanggal) + '</span><span><b>' + pe(f.Customer) + '</b></span><span>' + pe(f.Alamat) + '</span><span>Sales: ' + pe(f.Sales) + '</span><span id="ibPayWrap" style="display:inline-flex;align-items:center;gap:6px">' + pe(fc.Pembayaran) +
+            (fc._payOri ? ' <small style="color:#1d4ed8;font-weight:700">(semula ' + pe(fc._payOri) + ')</small>' : '') +
+            (fc._payOri ? '<button type="button" class="pb-btn" id="ibPayBack" title="Kembalikan pembayaran ke semula">↩ Kembalikan ke ' + pe(isCash({ Pembayaran: fc._payOri }) ? 'Cash' : 'Tempo') + '</button>'
+              : (isCash(fc) ? '<button type="button" class="pb-btn" id="ibPayTempo" title="Ubah pembayaran faktur ini dari Cash menjadi Tempo" style="background:#dbeafe;border-color:#93c5fd;color:#1e40af;font-weight:700">🔄 Ubah ke TEMPO</button>'
+                : '<button type="button" class="pb-btn" id="ibPayCash" title="Ubah pembayaran faktur ini dari Tempo menjadi Cash" style="background:#ccfbf1;border-color:#5eead4;color:#115e59;font-weight:700">🔄 Ubah ke CASH</button>')) + '</span>' +
+            (tglTempoOf(fc) ? '<span>JT: <b>' + pe(tglTempoOf(fc)) + '</b></span>' : '') + '</div>' +
           (sent ? '<div style="margin-top:6px;padding:5px 8px;background:#fff7ed;border:1px solid #fdba74;border-radius:6px;font-size:.82rem">⚠ Faktur ini sudah dikirim ke Data Tagihan / Uang Masuk. Pembatalan di sini tidak mengubah angka yang sudah ada di sana.</div>' : '') + '</div>' +
           '<div style="overflow:auto;padding:10px 16px"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr><th style="' + th + '"><input type="checkbox" id="ibAll" title="Pilih semua item"></th><th style="' + th + '">Produk</th><th style="' + th + '">Jumlah</th><th style="' + th + '">Satuan</th><th style="' + th + '">Harga Jual</th><th style="' + th + '">Disc</th><th style="' + th + '">Total</th><th style="' + th + '">Status</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="6" style="padding:5px 8px;border:1px solid #ccc;background:#f3f4f6;text-align:right;font-weight:700">TOTAL FAKTUR</td>' +
           '<td style="padding:5px 8px;border:1px solid #ccc;background:#f3f4f6;text-align:right;font-weight:700;font-size:.95rem">' + formatNum(tNow) + '</td>' +
@@ -3102,6 +3146,32 @@
           '<button type="button" class="pb-btn danger" id="ibCancelAll" style="margin-left:auto"' + (nActive ? '' : ' disabled') + '>🚫 Batalkan seluruh faktur</button>' +
           '<button type="button" class="pb-btn" id="ibRestoreAll"' + (nCancelled ? '' : ' disabled') + '>↩ Kembalikan seluruh faktur</button></div></div>';
         m.querySelector('#ibX').onclick = ibClose;
+        const setPay = async to => {   /* to: 'Tempo' | 'Cash' | null (null = kembalikan ke semula) */
+          const no = fc['No. Faktur'] || '';
+          if (to) {
+            const from = fc.Pembayaran || 'Cash', T = to === 'Tempo';
+            let msg = 'Ubah pembayaran faktur ' + no + ' dari ' + from.toUpperCase() + ' menjadi ' + to.toUpperCase() + '?\n\n' +
+              (T ? 'Faktur akan masuk daftar Tempo dan Tgl Tempo dihitung otomatis.' : 'Faktur akan masuk daftar Cash dan Tgl Tempo dihapus.') + ' Bisa dikembalikan lagi.';
+            if (sent) msg += '\n\n⚠ Faktur ini sudah dikirim ke Data Tagihan / Uang Masuk. Data di sana tidak ikut berubah.';
+            if (!confirm(msg)) return;
+            payMap[fk] = { from: from, to: to, at: Date.now() };
+            if (T) { /* catat bahwa faktur ini pernah Cash, supaya tab Cek Cash menandainya "BERUBAH dari Cash ke Tempo" */
+              try { const a = JSON.parse(localStorage.getItem('ccWasCash') || '[]'); if (a.indexOf(fk) < 0) { a.push(fk); localStorage.setItem('ccWasCash', JSON.stringify(a)); } } catch (e) {}
+            }
+          } else {
+            if (!confirm('Kembalikan pembayaran faktur ' + no + ' menjadi ' + (fc._payOri || 'Cash') + '?')) return;
+            delete payMap[fk];
+          }
+          let saved = true;
+          try { await pySave(); } catch (e) { console.error(e); saved = false; }
+          ibRefresh();
+          if (!saved) { pbSaveFail('Perubahan pembayaran GAGAL disimpan — akan hilang setelah reload.'); draw(); return; }
+          pbToast(to ? '🔄 Faktur ' + no + ' diubah menjadi ' + to.toUpperCase() : '↩ Faktur ' + no + ' dikembalikan ke semula');
+          draw();
+        };
+        const bPT = m.querySelector('#ibPayTempo'); if (bPT) bPT.onclick = () => setPay('Tempo');
+        const bPC = m.querySelector('#ibPayCash'); if (bPC) bPC.onclick = () => setPay('Cash');
+        const bPB = m.querySelector('#ibPayBack'); if (bPB) bPB.onclick = () => setPay(null);
         const noteEl = m.querySelector('#ibNote');
         noteEl.oninput = () => { noteDraft = noteEl.value; };
         m.querySelector('#ibNoteSave').onclick = async () => {
@@ -5652,7 +5722,7 @@
     (window.libsReady || Promise.resolve())
       .then(() => LS.go(1)).then(() => loadBatal())
       .then(() => LS.go(2)).then(() => umLoad()).then(() => tgLoad())
-      .then(() => LS.go(3)).then(() => ttLoad()).then(() => bbLoad()).then(() => ibLoad()).then(() => ctLoad())
+      .then(() => LS.go(3)).then(() => ttLoad()).then(() => bbLoad()).then(() => ibLoad()).then(() => ctLoad()).then(() => pyLoad())
       .then(() => LS.go(4)).then(() => loadPJ()).then(() => LS.done()).then(() => batalPurgeTagihan());
   </script>
 <script>
